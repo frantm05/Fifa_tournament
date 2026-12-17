@@ -9,9 +9,9 @@ import android.content.Context
 import kotlin.concurrent.thread
 
 /**
- * Periodic refresh of battery, carrier and weather. The clock and date do not depend on
- * it: they are drawn by the launcher. If the system delays this job, only those three
- * values lag; nothing disappears.
+ * Periodic refresh of battery, carrier and weather, and a watchdog for the clock's
+ * minute alarm (see Ticker). If the system delays this job the values lag; nothing
+ * disappears, because every icon and the font are inside the APK.
  */
 class RefreshJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
@@ -22,6 +22,7 @@ class RefreshJob : JobService() {
                 // offline: keep showing the last known weather
             }
             Widgets.updateAll(this)
+            Ticker.schedule(this)   // watchdog: restart the minute chain if it was ever lost
             jobFinished(params, false)
         }
         return true

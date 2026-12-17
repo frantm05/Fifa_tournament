@@ -45,6 +45,14 @@ class Prefs(ctx: Context) {
         get() = sp.getInt("tone", 28)
         set(v) = sp.edit().putInt("tone", v).apply()
 
+    /**
+     * false: dot-matrix digits painted by this app every minute (the original look).
+     * true: system-font TextClocks drawn by the launcher, which tick even if the app is killed.
+     */
+    var systemClock: Boolean
+        get() = sp.getBoolean("systemClock", false)
+        set(v) = sp.edit().putBoolean("systemClock", v).apply()
+
     var city: String
         get() = sp.getString("city", "")!!
         set(v) = sp.edit().putString("city", v).apply()

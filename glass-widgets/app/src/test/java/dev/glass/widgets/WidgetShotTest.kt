@@ -2,6 +2,8 @@ package dev.glass.widgets
 
 import android.app.Activity
 import android.content.Context
+import android.content.Intent
+import android.os.BatteryManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -21,6 +23,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
+import java.util.Date
 
 /**
  * Renders the real widget RemoteViews off-device and writes PNGs to build/shots,
@@ -35,14 +38,21 @@ class WidgetShotTest {
     private val w = 1000
     private val h = 470
 
+    private companion object {
+        /** A fixed moment so renders are repeatable. */
+        const val NOON = 1_797_508_500_000L
+    }
+
     @Before fun setUp() {
         ctx = RuntimeEnvironment.getApplication()
         Wallpaper.clear(ctx)
-        Prefs(ctx).apply { name = "MATTHEW"; city = "Praha"; lat = 50.08f; lon = 14.43f; temp = 0.4f; weatherCode = 3 }
+        ctx.sendStickyBroadcast(Intent(Intent.ACTION_BATTERY_CHANGED)
+            .putExtra(BatteryManager.EXTRA_LEVEL, 41).putExtra(BatteryManager.EXTRA_SCALE, 100))
+        Prefs(ctx).apply { systemClock = false; accent = Prefs.DEFAULT_ACCENT; name = "MATTHEW"; city = "Praha"; lat = 50.08f; lon = 14.43f; temp = 0.4f; weatherCode = 3 }
     }
 
-    private fun render(kind: Kind, cal: Cal?): Bitmap {
-        val rv = WidgetRenderer.build(ctx, kind, 1, cal, Point(w, h), interactive = cal == null)
+    private fun render(kind: Kind, cal: Cal?, now: Date = Date(NOON)): Bitmap {
+        val rv = WidgetRenderer.build(ctx, kind, 1, cal, Point(w, h), interactive = cal == null, now = now)
         // TextClock only shows the time once it is attached to a window.
         val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
         val host = FrameLayout(activity)
@@ -113,6 +123,48 @@ class WidgetShotTest {
         assertEquals(View.VISIBLE, calibrated.findViewById<View>(R.id.t6).visibility)
         assertEquals(View.GONE, calibrated.findViewById<View>(R.id.t7).visibility)
         assertTrue(calibrated.findViewById<View>(R.id.t0).hasOnClickListeners())
+    }
+
+    @Test fun clockIsPaintedForTheGivenMinute() {
+        val cal = Cal(0, 0, w, h, 0, 0)
+        val a = render(Kind.CLOCK, cal, Date(NOON))
+        val same = render(Kind.CLOCK, cal, Date(NOON + 20_000))
+        val later = render(Kind.CLOCK, cal, Date(NOON + 60_000))
+        assertTrue("same minute paints the same picture", a.sameAs(same))
+        assertTrue("next minute paints different digits", !a.sameAs(later))
+        // Bright dots sit in the clock tile; the tile alone is dim glass.
+        val tile = dev.glass.widgets.core.ClockLayout(w.toFloat(), h.toFloat(), ctx.resources.displayMetrics.density).clockTile
+        var white = 0
+        for (y in tile.y.toInt() until tile.bottom.toInt() step 2) for (x in tile.x.toInt() until tile.right.toInt() step 2) {
+            if (a.getPixel(x, y) == Color.WHITE) white++
+        }
+        assertTrue("digits are drawn in the clock tile ($white)", white > 500)
+    }
+
+    @Test fun systemClockModeUsesLauncherDrawnTextClocks() {
+        val cal = Cal(0, 0, w, h, 0, 0)
+        val painted = WidgetRenderer.build(ctx, Kind.CLOCK, 1, cal, Point(w, h)).apply(ctx, FrameLayout(ctx))
+        assertEquals(View.GONE, painted.findViewById<View>(R.id.clock_box).visibility)
+        Prefs(ctx).systemClock = true
+        val system = WidgetRenderer.build(ctx, Kind.CLOCK, 1, cal, Point(w, h)).apply(ctx, FrameLayout(ctx))
+        assertEquals(View.VISIBLE, system.findViewById<View>(R.id.clock_box).visibility)
+        assertEquals(View.VISIBLE, system.findViewById<View>(R.id.date).visibility)
+        // and the bitmap no longer carries digits, so the two never overlap
+        val withoutDigits = render(Kind.CLOCK, cal)
+        Prefs(ctx).systemClock = false
+        assertTrue(!withoutDigits.sameAs(render(Kind.CLOCK, cal)))
+    }
+
+    @Test fun batteryLiquidIsClippedToTheRing() {
+        assertEquals(41, WidgetRenderer.batteryLevel(ctx))
+        val shot = render(Kind.INFO, Cal(0, 0, w, h, 0, 0))
+        val ring = dev.glass.widgets.core.InfoLayout(w.toFloat(), h.toFloat(), ctx.resources.displayMetrics.density).batteryRing
+        fun isAccent(p: Int) = Color.red(p) > 150 && Color.green(p) < 90
+        val r = ring.w / 2 * 0.8f
+        assertTrue("liquid at the bottom of the ring", isAccent(shot.getPixel(ring.cx.toInt(), (ring.cy + r * 0.8f).toInt())))
+        assertTrue("no liquid above the 41 % line", !isAccent(shot.getPixel(ring.cx.toInt(), (ring.cy - r * 0.5f).toInt())))
+        // The corner of the liquid's bounding square lies outside the circle.
+        assertTrue("clipped to the circle", !isAccent(shot.getPixel((ring.cx - r * 0.92f).toInt(), (ring.cy + r * 0.92f).toInt())))
     }
 
     @Test fun accentColourChangesTheAccentDisc() {

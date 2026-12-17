@@ -11,10 +11,13 @@ z KWGT, u které na HyperOS mizely ikony.
 
 Hotové APK je v [`dist/GlassWidgets.apk`](dist/GlassWidgets.apk) (Android 12 a novější).
 
-## Proč to drží, i když systém zabíjí aplikace
+## Proč tu ikony nemizí
 
-- **Hodiny a datum** jsou `TextClock` – kreslí a aktualizuje je launcher, ne tato aplikace.
 - **Ikony a font** jsou součástí APK. Není odkud je „nenačíst“.
+- **Hodiny** se překreslují každou minutu přesným alarmem, který aplikaci v případě
+  potřeby znovu spustí. Launcher neumí do samoběžného `TextClock` načíst cizí font, takže
+  tečkové číslice musí kreslit aplikace. Pro jistotu je v nastavení přepínač
+  *Systémové číslice*: ty kreslí přímo launcher a běží, i když systém aplikaci zabije.
 - **Počasí, baterie, operátor** obnovuje úloha jednou za 15 minut. Když ji systém zdrží,
   zůstane poslední hodnota; nic nezmizí.
 
@@ -37,7 +40,7 @@ zarovnání vyžádá znovu.
 3. Vyplň jméno, fotku a město pro počasí; u tlačítek zvol aplikace a ikony.
 4. *Přidat na plochu* → přidej widgety a na každý jednou klepni.
 5. Na HyperOS povol aplikaci automatické spouštění a vypni pro ni omezení baterie
-   (tlačítka jsou v aplikaci dole), ať se počasí a baterie obnovují včas.
+   (tlačítka jsou v aplikaci dole), ať hodiny, počasí a baterie běží včas.
 
 ## Sestavení
 

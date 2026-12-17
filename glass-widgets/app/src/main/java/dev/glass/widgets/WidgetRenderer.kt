@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.BatteryManager
 import android.content.IntentFilter
 import android.telephony.TelephonyManager
+import android.text.format.DateFormat
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
@@ -20,11 +21,14 @@ import dev.glass.widgets.core.InfoLayout
 import dev.glass.widgets.core.Shape
 import dev.glass.widgets.core.Target
 import dev.glass.widgets.core.WeatherCodes
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlin.math.roundToInt
 
 enum class Kind { CLOCK, INFO, DOCK }
 
-/** Builds the RemoteViews for a widget: a painted bitmap, live clocks and tap targets. */
+/** Builds the RemoteViews for a widget: a painted bitmap plus tap targets with ripples. */
 object WidgetRenderer {
     private val TARGET_IDS = intArrayOf(R.id.t0, R.id.t1, R.id.t2, R.id.t3, R.id.t4, R.id.t5, R.id.t6, R.id.t7)
     private const val PX = TypedValue.COMPLEX_UNIT_PX
@@ -41,7 +45,10 @@ object WidgetRenderer {
      *   whole widget is a single "tap to align" target.
      * @param interactive false for the in-app previews, which must not react to taps.
      */
-    fun build(ctx: Context, kind: Kind, id: Int, cal: Cal?, estimate: Point, interactive: Boolean = true): RemoteViews {
+    fun build(
+        ctx: Context, kind: Kind, id: Int, cal: Cal?, estimate: Point,
+        interactive: Boolean = true, now: Date = Date(),
+    ): RemoteViews {
         val w = (cal?.w ?: estimate.x).coerceAtLeast(64)
         val h = (cal?.h ?: estimate.y).coerceAtLeast(64)
         val prefs = Prefs(ctx)
@@ -50,7 +57,10 @@ object WidgetRenderer {
         val rv = RemoteViews(ctx.packageName, R.layout.widget)
 
         val targets: List<Target> = when (kind) {
-            Kind.CLOCK -> ClockLayout(w.toFloat(), h.toFloat(), dp).also { paintClock(ctx, prefs, painter, it); placeClocks(rv, it) }.targets
+            Kind.CLOCK -> ClockLayout(w.toFloat(), h.toFloat(), dp).also {
+                paintClock(ctx, prefs, painter, it, now)
+                if (prefs.systemClock) placeSystemClocks(rv, it)
+            }.targets
             Kind.INFO -> InfoLayout(w.toFloat(), h.toFloat(), dp).also { paintInfo(ctx, prefs, painter, it) }.targets
             Kind.DOCK -> DockLayout(w.toFloat(), h.toFloat(), dp).also { paintDock(prefs, painter, it) }.targets
         }
@@ -109,21 +119,27 @@ object WidgetRenderer {
         return PendingIntent.getActivity(ctx, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
     }
 
-    private fun placeClocks(rv: RemoteViews, l: ClockLayout) {
+    /** Shows the launcher-drawn TextClocks instead of painted digits. */
+    private fun placeSystemClocks(rv: RemoteViews, l: ClockLayout) {
         place(rv, R.id.clock_box, l.clockTile)
-        rv.setTextViewTextSize(R.id.clock_h, PX, l.clockEm)
-        rv.setTextViewTextSize(R.id.clock_m, PX, l.clockEm)
-        rv.setViewLayoutMargin(R.id.clock_m, RemoteViews.MARGIN_TOP, l.clockRowGap, PX)
+        // System digits are narrower and taller than the dot font; this size fills the tile alike.
+        rv.setTextViewTextSize(R.id.clock_h, PX, l.clockEm * 0.82f)
+        rv.setTextViewTextSize(R.id.clock_m, PX, l.clockEm * 0.82f)
         rv.setViewVisibility(R.id.clock_box, View.VISIBLE)
         place(rv, R.id.date, l.dateText)
-        rv.setTextViewTextSize(R.id.date, PX, l.labelEm)
+        rv.setTextViewTextSize(R.id.date, PX, l.labelEm * 0.9f)
         rv.setViewVisibility(R.id.date, View.VISIBLE)
     }
 
-    private fun paintClock(ctx: Context, prefs: Prefs, p: Painter, l: ClockLayout) {
+    private fun paintClock(ctx: Context, prefs: Prefs, p: Painter, l: ClockLayout, now: Date) {
         p.glass(l.clockTile, Shape.ROUND, l.radius)
-
         p.glass(l.datePill, Shape.PILL)
+        if (!prefs.systemClock) {
+            val hours = if (DateFormat.is24HourFormat(ctx)) "HH" else "hh"
+            fun fmt(pattern: String) = SimpleDateFormat(pattern, Locale.getDefault()).format(now)
+            p.clock(l.clockTile, l.clockEm, l.clockRowGap, fmt(hours), fmt("mm"))
+            p.label(l.dateText, l.labelEm, fmt("EEE") to 1f, fmt("dd/MM/yy") to 1f)
+        }
         p.disc(l.dateCircle, Slot.ACCENT)
         p.icon("calendar_2_fill", l.dateCircle.cx, l.dateCircle.cy, l.pillH * 0.27f)
 

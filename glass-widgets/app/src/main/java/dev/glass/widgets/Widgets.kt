@@ -11,6 +11,7 @@ import kotlin.math.roundToInt
 abstract class GlassProvider(private val kind: Kind) : AppWidgetProvider() {
     override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) {
         RefreshJob.schedule(ctx)
+        Ticker.schedule(ctx)
         ids.forEach { Widgets.update(ctx, mgr, it, kind) }
     }
 
@@ -54,8 +55,12 @@ object Widgets {
         for ((kind, cls) in PROVIDERS) {
             if (only != null && only != kind) continue
             mgr.getAppWidgetIds(ComponentName(ctx, cls)).forEach { update(ctx, mgr, it, kind) }
+            if (kind == Kind.CLOCK) Ticker.painted()
         }
     }
+
+    fun has(ctx: Context, kind: Kind) =
+        AppWidgetManager.getInstance(ctx).getAppWidgetIds(ComponentName(ctx, PROVIDERS.getValue(kind))).isNotEmpty()
 
     fun kindOf(ctx: Context, id: Int): Kind? {
         val cls = AppWidgetManager.getInstance(ctx).getAppWidgetInfo(id)?.provider?.className ?: return null

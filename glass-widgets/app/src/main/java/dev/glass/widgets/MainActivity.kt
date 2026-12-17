@@ -33,6 +33,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
+import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import dev.glass.widgets.core.centerCrop
@@ -72,7 +73,7 @@ class MainActivity : Activity() {
         content.removeAllViews()
 
         content.addView(text("Glass Widgets", 26f, Color.WHITE, bold = true))
-        content.addView(text("Widgety z mléčného skla. Hodiny a datum kreslí přímo launcher, ikony jsou součástí aplikace – nic nemizí.", 14f, MUTED).pad(top = 4, bottom = 14))
+        content.addView(text("Widgety z mléčného skla. Ikony i font jsou součástí aplikace, takže nemají jak zmizet.", 14f, MUTED).pad(top = 4, bottom = 14))
 
         Kind.values().forEachIndexed { i, kind -> content.addView(preview(kind, i)) }
 
@@ -100,6 +101,15 @@ class MainActivity : Activity() {
         })
         slider("Rozmazání", prefs.blur, 0, 100) { prefs.blur = it; thread { Wallpaper.buildFrost(this); ui.post { applyChanges() } } }
         slider("Tón skla (tmavší ↔ mléčnější)", prefs.tone + 100, 0, 200) { prefs.tone = it - 100; applyChanges() }
+
+        section("Hodiny",
+            "Tečkové číslice překresluje aplikace každou minutu. Kdyby ti na telefonu zamrzaly (systém aplikaci zabil), zapni systémové číslice – ty kreslí přímo launcher a běží vždy.")
+        content.addView(Switch(this).apply {
+            text = "Systémové číslice místo tečkových"
+            setTextColor(Color.WHITE)
+            isChecked = prefs.systemClock
+            setOnCheckedChangeListener { _, on -> prefs.systemClock = on; Ticker.schedule(context); applyChanges() }
+        })
 
         section("Barva akcentu", null)
         content.addView(LinearLayout(this).apply {
@@ -148,7 +158,7 @@ class MainActivity : Activity() {
         })
 
         section("Spolehlivost na HyperOS",
-            "Hodiny a datum běží vždy. Aby se včas obnovovalo i počasí a baterie, povol aplikaci automatické spouštění a vypni pro ni omezení baterie.")
+            "Aby hodiny, počasí a baterie běžely včas i po tom, co systém aplikaci uklidí, povol jí automatické spouštění a vypni pro ni omezení baterie.")
         content.addView(button("Automatické spouštění") {
             open(Intent().setComponent(ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity")), appDetails())
         })

@@ -2,8 +2,10 @@
 <!--
   One frame for every widget. Sizes and positions are set in pixels from WidgetRenderer,
   so the tile geometry lives in one place (core/Layout.kt).
-  The clock and date are TextClocks: the launcher keeps them ticking even when this app
-  is not running.
+  The TextClocks are the optional "system clock" mode: the launcher draws them, so they
+  tick even when this app is not running, but a launcher cannot load an app's custom font
+  into them. In the default mode they stay hidden and the dot-matrix time is painted
+  into the bitmap.
 -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/root"
@@ -27,7 +29,7 @@
 
         <TextClock
             android:id="@+id/clock_h"
-            style="@style/DotText"
+            style="@style/SystemClock"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:format12Hour="hh"
@@ -35,7 +37,7 @@
 
         <TextClock
             android:id="@+id/clock_m"
-            style="@style/DotText"
+            style="@style/SystemClock"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:format12Hour="mm"
@@ -44,7 +46,8 @@
 
     <TextClock
         android:id="@+id/date"
-        style="@style/DotText"
+        style="@style/SystemClock"
+        android:fontFamily="sans-serif-medium"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:format12Hour="EEE\ndd/MM/yy"

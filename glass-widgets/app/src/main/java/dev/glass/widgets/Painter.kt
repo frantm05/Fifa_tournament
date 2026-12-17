@@ -87,7 +87,7 @@ class Painter(private val ctx: Context, private val prefs: Prefs, w: Int, h: Int
             c.drawPath(p, fill)
             fill.shader = null; fill.colorFilter = null
         } else {
-            fill.color = 0x12FFFFFF
+            fill.color = 0x26FFFFFF
             c.drawPath(p, fill)
         }
 
@@ -182,6 +182,17 @@ class Painter(private val ctx: Context, private val prefs: Prefs, w: Int, h: Int
         }
     }
 
+    /** The big two-row clock: hours over minutes, centred in [tile]. */
+    fun clock(tile: Box, em: Float, rowGap: Float, hours: String, minutes: String) {
+        text.textSize = em
+        val gap = em * 0.2f + rowGap
+        val top = tile.cy - (2 * em * CAP + gap) / 2
+        // Each glyph ends with one empty dot column; shift half of it to centre the ink.
+        val x = tile.cx - text.measureText(hours) / 2 + em * 0.05f
+        c.drawText(hours, x, top + em * CAP, text)
+        c.drawText(minutes, x, top + em * CAP + gap + em * CAP, text)
+    }
+
     /** One centred line, used for the "tap to align" hint. */
     fun hint(message: String, cx: Float, cy: Float, em: Float) {
         text.textSize = em
@@ -204,18 +215,14 @@ class Painter(private val ctx: Context, private val prefs: Prefs, w: Int, h: Int
         c.drawCircle(ring.cx, ring.cy, ring.w / 2 - stroke / 2, fill)
         fill.style = Paint.Style.FILL
 
+        // The liquid is the inner circle cut off at the fill line.
         val r = ring.w / 2 - stroke - ring.w * 0.065f
-        val bounds = RectF(ring.cx - r, ring.cy - r, ring.cx + r, ring.cy + r)
-        val layer = c.saveLayer(bounds, null)
-        fill.shader = vertical(Box(bounds.left, bounds.top, 2 * r, 2 * r), intArrayOf(shade(accent, 1.12f), shade(accent, 0.92f)))
-        val top = bounds.bottom - 2 * r * level.coerceIn(0, 100) / 100f
-        c.drawRect(bounds.left, top, bounds.right, bounds.bottom, fill)
+        val top = ring.cy + r - 2 * r * level.coerceIn(0, 100) / 100f
+        val liquid = Path().apply { addCircle(ring.cx, ring.cy, r, Path.Direction.CW) }
+        liquid.op(Path().apply { addRect(ring.cx - r, top, ring.cx + r, ring.cy + r, Path.Direction.CW) }, Path.Op.INTERSECT)
+        fill.shader = vertical(Box(ring.cx - r, ring.cy - r, 2 * r, 2 * r), intArrayOf(shade(accent, 1.12f), shade(accent, 0.92f)))
+        c.drawPath(liquid, fill)
         fill.shader = null
-        fill.xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
-        fill.color = Color.WHITE
-        c.drawCircle(ring.cx, ring.cy, r, fill)
-        fill.xfermode = null
-        c.restoreToCount(layer)
         icon("flashlight_fill", ring.cx, ring.cy, ring.w * 0.36f)
     }
 

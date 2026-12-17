@@ -25,5 +25,16 @@ class App : Application() {
                 }
             }
         }, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+
+        // While the process is alive these keep the clock exact; the alarm in Ticker is
+        // what brings the process back if the system kills it.
+        registerReceiver(object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context, intent: Intent) = Ticker.tick(ctx)
+        }, IntentFilter().apply {
+            addAction(Intent.ACTION_TIME_TICK)
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_USER_PRESENT)
+        })
+        Ticker.schedule(this)
     }
 }

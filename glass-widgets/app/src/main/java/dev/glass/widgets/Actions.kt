@@ -80,8 +80,8 @@ object Actions {
                 Intent(Intent.ACTION_VIEW, Uri.parse("content://com.android.calendar/time/${System.currentTimeMillis()}")),
             )
             "builtin:alarms" -> listOf(Intent(AlarmClock.ACTION_SHOW_ALARMS))
-            "builtin:network" -> listOf(Intent(Settings.ACTION_DATA_USAGE_SETTINGS), Intent(Settings.ACTION_WIRELESS_SETTINGS))
-            "builtin:battery" -> listOf(Intent(Intent.ACTION_POWER_USAGE_SUMMARY), Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS))
+            "builtin:network" -> listOf(Intent(Settings.ACTION_DATA_USAGE_SETTINGS), Intent(Settings.ACTION_WIRELESS_SETTINGS), Intent(Settings.ACTION_SETTINGS))
+            "builtin:battery" -> listOf(Intent(Intent.ACTION_POWER_USAGE_SUMMARY), Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS), Intent(Settings.ACTION_SETTINGS))
             "builtin:search" -> listOfNotNull(
                 Intent("android.search.action.GLOBAL_SEARCH").setPackage(GOOGLE),
                 app(GOOGLE),
