@@ -1,0 +1,161 @@
+package dev.glass.widgets
+
+import android.app.WallpaperManager
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.BitmapRegionDecoder
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.RadialGradient
+import android.graphics.Shader
+import android.graphics.ImageDecoder
+import android.graphics.Point
+import android.graphics.Rect
+import android.net.Uri
+import android.view.WindowManager
+import dev.glass.widgets.core.Blur
+import dev.glass.widgets.core.centerCrop
+import java.io.File
+import kotlin.math.ceil
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+/**
+ * Keeps the picture the glass is made from.
+ *
+ * A widget cannot see what the launcher draws behind it, so the user hands the app the
+ * wallpaper (or a screenshot of an empty home screen). It is stored at screen size in
+ * `wall.jpg`, and a small pre-blurred copy in `frost.png` is what the tiles sample.
+ */
+object Wallpaper {
+    /** The frost image is this many times smaller than the screen. */
+    const val SCALE = 8
+
+    private var cached: Bitmap? = null
+    private var cachedStamp = 0L
+
+    private fun wallFile(ctx: Context) = File(ctx.filesDir, "wall.jpg")
+    private fun frostFile(ctx: Context) = File(ctx.filesDir, "frost.png")
+
+    fun exists(ctx: Context) = frostFile(ctx).exists()
+
+    /** Physical screen size in portrait pixels: the space tap coordinates are reported in. */
+    fun screen(ctx: Context): Point {
+        val b = ctx.getSystemService(WindowManager::class.java).maximumWindowMetrics.bounds
+        return Point(min(b.width(), b.height()), max(b.width(), b.height()))
+    }
+
+    /** Stores [uri] centre-cropped to the screen, as a launcher would show it. */
+    fun import(ctx: Context, uri: Uri) {
+        val screen = screen(ctx)
+        val src = ImageDecoder.createSource(ctx.contentResolver, uri)
+        val decoded = ImageDecoder.decodeBitmap(src) { d, info, _ ->
+            d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            val s = max(screen.x.toFloat() / info.size.width, screen.y.toFloat() / info.size.height)
+            if (s < 1f) d.setTargetSize(ceil(info.size.width * s).toInt(), ceil(info.size.height * s).toInt())
+        }
+        store(ctx, decoded)
+    }
+
+    /** Stores [picture] centre-cropped to the screen and rebuilds the frost. */
+    fun store(ctx: Context, picture: Bitmap) {
+        val screen = screen(ctx)
+        val crop = centerCrop(picture.width, picture.height, screen.x, screen.y)
+        val cropped = Bitmap.createBitmap(
+            picture, crop.x.roundToInt(), crop.y.roundToInt(),
+            min(crop.w.roundToInt(), picture.width - crop.x.roundToInt()),
+            min(crop.h.roundToInt(), picture.height - crop.y.roundToInt()),
+        )
+        val wall = Bitmap.createScaledBitmap(cropped, screen.x, screen.y, true)
+        wallFile(ctx).outputStream().use { wall.compress(Bitmap.CompressFormat.JPEG, 93, it) }
+        buildFrost(ctx)
+    }
+
+    /** A red nebula with stars and a few bright clouds: a wallpaper to try the glass on. */
+    fun sample(ctx: Context): Bitmap {
+        val screen = screen(ctx)
+        val w = screen.x.toFloat(); val h = screen.y.toFloat()
+        val bmp = Bitmap.createBitmap(screen.x, screen.y, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        paint.shader = LinearGradient(0f, 0f, w, h,
+            intArrayOf(0xFF3A0B09.toInt(), 0xFFB83A30.toInt(), 0xFF5E1410.toInt(), 0xFF1E0605.toInt()),
+            floatArrayOf(0f, 0.35f, 0.7f, 1f), Shader.TileMode.CLAMP)
+        canvas.drawPaint(paint)
+        val rnd = java.util.Random(3)
+        repeat(14) {
+            val cx = rnd.nextFloat() * w; val cy = rnd.nextFloat() * h; val r = w * (0.12f + rnd.nextFloat() * 0.22f)
+            val glow = if (it % 3 == 0) 0x66FFB0A0 else 0x55200404
+            paint.shader = RadialGradient(cx, cy, r, glow, glow and 0x00FFFFFF, Shader.TileMode.CLAMP)
+            canvas.drawCircle(cx, cy, r, paint)
+        }
+        paint.shader = null
+        repeat(900) {
+            paint.color = Color.argb(60 + rnd.nextInt(180), 255, 225, 220)
+            canvas.drawCircle(rnd.nextFloat() * w, rnd.nextFloat() * h, w * (0.0006f + rnd.nextFloat() * 0.0022f), paint)
+        }
+        return bmp
+    }
+
+    /** Re-creates the blurred copy; call after the blur setting changes. */
+    fun buildFrost(ctx: Context) {
+        val file = wallFile(ctx)
+        if (!file.exists()) return
+        var bmp = BitmapFactory.decodeFile(file.path) ?: return
+        // Halve step by step: one big bilinear jump would alias stars and fine detail.
+        var factor = 1
+        while (factor < SCALE) {
+            bmp = Bitmap.createScaledBitmap(bmp, max(1, bmp.width / 2), max(1, bmp.height / 2), true)
+            factor *= 2
+        }
+        val w = bmp.width; val h = bmp.height
+        val px = IntArray(w * h)
+        bmp.getPixels(px, 0, w, 0, 0, w, h)
+        Blur.blur(px, w, h, (Prefs(ctx).blur / 100f * 9).roundToInt())
+        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        out.setPixels(px, 0, w, 0, 0, w, h)
+        frostFile(ctx).outputStream().use { out.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        synchronized(this) { cached = out; cachedStamp = frostFile(ctx).lastModified() }
+    }
+
+    fun frost(ctx: Context): Bitmap? = synchronized(this) {
+        val file = frostFile(ctx)
+        if (!file.exists()) return null
+        if (cached == null || cachedStamp != file.lastModified()) {
+            cached = BitmapFactory.decodeFile(file.path)
+            cachedStamp = file.lastModified()
+        }
+        cached
+    }
+
+    /** A sharp piece of the stored wallpaper, used behind the previews in the app. */
+    fun region(ctx: Context, rect: Rect): Bitmap? {
+        val file = wallFile(ctx)
+        if (!file.exists()) return null
+        return try {
+            val decoder = BitmapRegionDecoder.newInstance(file.path)
+            val bounds = Rect(0, 0, decoder.width, decoder.height)
+            if (!bounds.contains(rect)) return null
+            decoder.decodeRegion(rect, null)
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    fun clear(ctx: Context) {
+        wallFile(ctx).delete()
+        frostFile(ctx).delete()
+        synchronized(this) { cached = null }
+    }
+
+    /** Makes the stored picture the system wallpaper, so glass and wallpaper match exactly. */
+    fun applyAsSystemWallpaper(ctx: Context): Boolean {
+        val bmp = BitmapFactory.decodeFile(wallFile(ctx).path) ?: return false
+        WallpaperManager.getInstance(ctx).setBitmap(bmp, null, true, WallpaperManager.FLAG_SYSTEM)
+        return true
+    }
+}

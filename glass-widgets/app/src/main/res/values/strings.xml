@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Glass Widgets</string>
+    <string name="widget_clock">Glass · hodiny, datum, počasí</string>
+    <string name="widget_info">Glass · síť, baterie, profil</string>
+    <string name="widget_dock">Glass · dock a hledání</string>
+</resources>

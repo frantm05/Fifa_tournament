@@ -1,0 +1,8 @@
+.gradle/
+build/
+local.properties
+*.iml
+.idea/
+__pycache__/
+# optional local picture for WidgetShotTest (not part of the project)
+app/src/debug/assets/

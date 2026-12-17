@@ -1,0 +1,57 @@
+package dev.glass.widgets
+
+import android.app.job.JobInfo
+import android.app.job.JobParameters
+import android.app.job.JobScheduler
+import android.app.job.JobService
+import android.content.ComponentName
+import android.content.Context
+import kotlin.concurrent.thread
+
+/**
+ * Periodic refresh of battery, carrier and weather. The clock and date do not depend on
+ * it: they are drawn by the launcher. If the system delays this job, only those three
+ * values lag; nothing disappears.
+ */
+class RefreshJob : JobService() {
+    override fun onStartJob(params: JobParameters): Boolean {
+        thread {
+            try {
+                WeatherRepo.refresh(this, force = params.jobId == NOW_ID)
+            } catch (e: Exception) {
+                // offline: keep showing the last known weather
+            }
+            Widgets.updateAll(this)
+            jobFinished(params, false)
+        }
+        return true
+    }
+
+    override fun onStopJob(params: JobParameters) = false
+
+    companion object {
+        private const val PERIODIC_ID = 1
+        private const val NOW_ID = 2
+
+        fun schedule(ctx: Context) {
+            val js = ctx.getSystemService(JobScheduler::class.java)
+            if (js.getPendingJob(PERIODIC_ID) != null) return
+            js.schedule(
+                JobInfo.Builder(PERIODIC_ID, ComponentName(ctx, RefreshJob::class.java))
+                    .setPeriodic(15 * 60 * 1000L)
+                    .setPersisted(true)
+                    .build()
+            )
+        }
+
+        /** Fetch the weather right away (when the weather tile is tapped or the city changes). */
+        fun now(ctx: Context) {
+            ctx.getSystemService(JobScheduler::class.java).schedule(
+                JobInfo.Builder(NOW_ID, ComponentName(ctx, RefreshJob::class.java))
+                    .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                    .setOverrideDeadline(0)
+                    .build()
+            )
+        }
+    }
+}

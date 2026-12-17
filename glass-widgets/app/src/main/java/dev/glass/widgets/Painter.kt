@@ -1,0 +1,266 @@
+package dev.glass.widgets
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.BitmapShader
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
+import android.graphics.LinearGradient
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.Point
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
+import android.graphics.RectF
+import android.graphics.Shader
+import dev.glass.widgets.core.Box
+import dev.glass.widgets.core.Shape
+import java.io.File
+import java.util.Random
+import kotlin.math.max
+import kotlin.math.min
+
+/**
+ * Draws one widget's static layer: glass tiles, discs, icons and labels.
+ *
+ * [origin] is the widget's top-left corner on screen. With it and a stored wallpaper the
+ * tiles become frosted glass (blurred wallpaper, tint, sheen, grain, lit edge); without
+ * either they fall back to plain translucent glass.
+ */
+class Painter(private val ctx: Context, private val prefs: Prefs, w: Int, h: Int, private val origin: Point?) {
+    val dp = ctx.resources.displayMetrics.density
+    val bitmap: Bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    private val c = Canvas(bitmap)
+    private val frost = if (origin != null) Wallpaper.frost(ctx) else null
+    private val font = ctx.resources.getFont(R.font.glassdot)
+    val accent = prefs.accent
+
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val clear = Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR) }
+    private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        typeface = font
+        color = Color.WHITE
+        setShadowLayer(2.5f * dp, 0f, 0.8f * dp, 0x59000000)
+    }
+
+    private fun path(box: Box, shape: Shape, radius: Float, inset: Float = 0f): Path {
+        val r = RectF(box.x + inset, box.y + inset, box.right - inset, box.bottom - inset)
+        return Path().apply {
+            when (shape) {
+                Shape.CIRCLE -> addOval(r, Path.Direction.CW)
+                Shape.PILL -> (min(r.width(), r.height()) / 2).let { addRoundRect(r, it, it, Path.Direction.CW) }
+                Shape.ROUND -> max(0f, radius - inset).let { addRoundRect(r, it, it, Path.Direction.CW) }
+            }
+        }
+    }
+
+    private fun shadow(p: Path, strength: Int = 0x40) {
+        fill.reset(); fill.isAntiAlias = true
+        fill.color = Color.BLACK
+        fill.setShadowLayer(7f * dp, 0f, 3f * dp, Color.argb(strength, 0, 0, 0))
+        c.drawPath(p, fill)
+        fill.clearShadowLayer()
+        c.drawPath(p, clear)   // keep only the shadow that falls outside the shape
+    }
+
+    private fun vertical(box: Box, colors: IntArray, stops: FloatArray? = null) =
+        LinearGradient(0f, box.y, 0f, box.bottom, colors, stops, Shader.TileMode.CLAMP)
+
+    /** A frosted-glass surface. */
+    fun glass(box: Box, shape: Shape, radius: Float = 0f) {
+        val p = path(box, shape, radius)
+        shadow(p)
+
+        fill.reset(); fill.isAntiAlias = true
+        if (frost != null && origin != null) {
+            // Sample the blurred wallpaper exactly where this tile sits on screen.
+            val m = Matrix()
+            m.setScale(Wallpaper.SCALE.toFloat(), Wallpaper.SCALE.toFloat())
+            m.postTranslate(-origin.x.toFloat(), -origin.y.toFloat())
+            fill.shader = BitmapShader(frost, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { setLocalMatrix(m) }
+            fill.isFilterBitmap = true
+            fill.colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(1.25f) })
+            c.drawPath(p, fill)
+            fill.shader = null; fill.colorFilter = null
+        } else {
+            fill.color = 0x12FFFFFF
+            c.drawPath(p, fill)
+        }
+
+        // Tone: milky above zero, smoked below.
+        val tone = prefs.tone
+        if (tone != 0) {
+            val a = (min(100, kotlin.math.abs(tone)) / 100f * 0.45f * 255).toInt()
+            fill.color = if (tone > 0) Color.argb(a, 255, 255, 255) else Color.argb(a, 0, 0, 0)
+            c.drawPath(p, fill)
+        }
+
+        // Sheen: light from above, a faint bounce at the bottom.
+        fill.shader = vertical(box,
+            intArrayOf(0x2EFFFFFF, 0x0AFFFFFF, 0x00FFFFFF, 0x0DFFFFFF), floatArrayOf(0f, 0.35f, 0.75f, 1f))
+        c.drawPath(p, fill)
+
+        // Grain keeps the blur from banding and gives the frosted feel.
+        fill.shader = BitmapShader(noise, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
+        c.drawPath(p, fill)
+        fill.shader = null
+
+        // Lit edge: bright where the light enters, dim across, a glint where it leaves.
+        val sw = 1.4f * dp
+        fill.style = Paint.Style.STROKE
+        fill.strokeWidth = sw
+        fill.shader = LinearGradient(box.x, box.y, box.right, box.bottom,
+            intArrayOf(0xE6FFFFFF.toInt(), 0x66FFFFFF, 0x26FFFFFF, 0x8CFFFFFF.toInt()),
+            floatArrayOf(0.08f, 0.38f, 0.66f, 0.95f), Shader.TileMode.CLAMP)
+        c.drawPath(path(box, shape, radius, sw / 2), fill)
+        fill.shader = null
+        fill.style = Paint.Style.FILL
+    }
+
+    /** A solid round button in one of the [Slot] styles, or "dim" for a quiet translucent disc. */
+    fun disc(box: Box, style: String) {
+        val p = path(box, Shape.CIRCLE, 0f)
+        when (style) {
+            Slot.GLASS -> return glass(box, Shape.CIRCLE)
+            "dim" -> {
+                fill.reset(); fill.isAntiAlias = true
+                fill.color = 0x33FFFFFF
+                c.drawPath(p, fill)
+                return
+            }
+        }
+        shadow(p, 0x55)
+        fill.reset(); fill.isAntiAlias = true
+        fill.shader = if (style == Slot.WHITE) {
+            vertical(box, intArrayOf(Color.WHITE, 0xFFE6E6EA.toInt()))
+        } else {
+            vertical(box, intArrayOf(shade(accent, 1.12f), shade(accent, 0.90f)))
+        }
+        c.drawPath(p, fill)
+        fill.shader = null
+        // A thin highlight along the top edge lifts the disc off the glass.
+        fill.style = Paint.Style.STROKE
+        fill.strokeWidth = 1f * dp
+        fill.shader = vertical(box, intArrayOf(0x66FFFFFF, 0x00FFFFFF), floatArrayOf(0f, 0.5f))
+        c.drawPath(path(box, Shape.CIRCLE, 0f, 0.5f * dp), fill)
+        fill.shader = null
+        fill.style = Paint.Style.FILL
+    }
+
+    /** Icon colour that reads on a disc of [style]. */
+    fun inkOn(style: String) = if (style == Slot.WHITE) 0xFF16161A.toInt() else Color.WHITE
+
+    fun icon(name: String, cx: Float, cy: Float, size: Float, color: Int = Color.WHITE) {
+        val d = ctx.getDrawable(Icons.id(ctx, name))?.mutate() ?: return
+        d.setTint(color)
+        d.setBounds((cx - size / 2).toInt(), (cy - size / 2).toInt(), (cx + size / 2).toInt(), (cy + size / 2).toInt())
+        d.draw(c)
+    }
+
+    /**
+     * Left-aligned lines of dot-matrix text, centred vertically in [area].
+     * Each line is (text, size factor); everything shrinks together if a line is too wide.
+     */
+    fun label(area: Box, em: Float, vararg lines: Pair<String, Float>) {
+        var fit = 1f
+        for ((t, k) in lines) {
+            text.textSize = em * k
+            val wd = text.measureText(t.uppercase())
+            if (wd > area.w && wd > 0) fit = min(fit, area.w / wd)
+        }
+        val sizes = lines.map { em * it.second * fit }
+        val total = sizes.first() * CAP + sizes.drop(1).sum() * LINE
+        var base = area.cy - total / 2 + sizes.first() * CAP
+        lines.forEachIndexed { i, (t, _) ->
+            if (i > 0) base += sizes[i] * LINE
+            text.textSize = sizes[i]
+            c.drawText(t.uppercase(), area.x, base, text)
+        }
+    }
+
+    /** One centred line, used for the "tap to align" hint. */
+    fun hint(message: String, cx: Float, cy: Float, em: Float) {
+        text.textSize = em
+        val wd = text.measureText(message)
+        val pad = em * 0.9f
+        val box = Box(cx - wd / 2 - pad, cy - em * 0.95f, wd + 2 * pad, em * 1.9f)
+        fill.reset(); fill.isAntiAlias = true
+        fill.color = 0xB3000000.toInt()
+        c.drawPath(path(box, Shape.PILL, 0f), fill)
+        c.drawText(message, cx - wd / 2, cy + em * CAP / 2, text)
+    }
+
+    /** Ring gauge with a liquid fill for the battery level. */
+    fun battery(ring: Box, level: Int) {
+        val stroke = ring.w * 0.035f
+        fill.reset(); fill.isAntiAlias = true
+        fill.style = Paint.Style.STROKE
+        fill.strokeWidth = stroke
+        fill.color = Color.WHITE
+        c.drawCircle(ring.cx, ring.cy, ring.w / 2 - stroke / 2, fill)
+        fill.style = Paint.Style.FILL
+
+        val r = ring.w / 2 - stroke - ring.w * 0.065f
+        val bounds = RectF(ring.cx - r, ring.cy - r, ring.cx + r, ring.cy + r)
+        val layer = c.saveLayer(bounds, null)
+        fill.shader = vertical(Box(bounds.left, bounds.top, 2 * r, 2 * r), intArrayOf(shade(accent, 1.12f), shade(accent, 0.92f)))
+        val top = bounds.bottom - 2 * r * level.coerceIn(0, 100) / 100f
+        c.drawRect(bounds.left, top, bounds.right, bounds.bottom, fill)
+        fill.shader = null
+        fill.xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
+        fill.color = Color.WHITE
+        c.drawCircle(ring.cx, ring.cy, r, fill)
+        fill.xfermode = null
+        c.restoreToCount(layer)
+        icon("flashlight_fill", ring.cx, ring.cy, ring.w * 0.36f)
+    }
+
+    /** The profile photo, or a placeholder until one is chosen. */
+    fun avatar(box: Box) {
+        val file = avatarFile(ctx)
+        val photo = if (file.exists()) BitmapFactory.decodeFile(file.path) else null
+        val p = path(box, Shape.CIRCLE, 0f)
+        if (photo == null) {
+            disc(box, "dim")
+            icon("user_fill", box.cx, box.cy, box.w * 0.46f)
+            return
+        }
+        shadow(p, 0x55)
+        val s = max(box.w / photo.width, box.h / photo.height)
+        val m = Matrix()
+        m.setScale(s, s)
+        m.postTranslate(box.cx - photo.width * s / 2, box.cy - photo.height * s / 2)
+        fill.reset(); fill.isAntiAlias = true; fill.isFilterBitmap = true
+        fill.shader = BitmapShader(photo, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { setLocalMatrix(m) }
+        c.drawPath(p, fill)
+        fill.shader = null
+    }
+
+    companion object {
+        /** Cap height and line pitch of the dot font, in em. */
+        const val CAP = 0.7f
+        const val LINE = 1.035f
+
+        fun avatarFile(ctx: Context) = File(ctx.filesDir, "avatar.png")
+
+        fun shade(color: Int, k: Float) = Color.rgb(
+            (Color.red(color) * k).toInt().coerceIn(0, 255),
+            (Color.green(color) * k).toInt().coerceIn(0, 255),
+            (Color.blue(color) * k).toInt().coerceIn(0, 255),
+        )
+
+        private val noise: Bitmap by lazy {
+            val n = 96
+            val rnd = Random(7)
+            val px = IntArray(n * n) {
+                val a = rnd.nextInt(16)
+                if (rnd.nextBoolean()) Color.argb(a, 255, 255, 255) else Color.argb(a, 0, 0, 0)
+            }
+            Bitmap.createBitmap(px, n, n, Bitmap.Config.ARGB_8888)
+        }
+    }
+}
