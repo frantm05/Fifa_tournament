@@ -2,6 +2,7 @@ package dev.glass.widgets
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.AlarmClock
 import android.provider.MediaStore
@@ -11,44 +12,43 @@ import android.widget.Toast
 /** What a tap opens. Actions are strings: "app:<package>" or "builtin:<name>". */
 object Actions {
     private const val GOOGLE = "com.google.android.googlequicksearchbox"
+    private val WEATHER_APPS = listOf("com.miui.weather2", "com.google.android.apps.weather", "com.sec.android.daemonapp")
 
     val BUILTINS = linkedMapOf(
+        "builtin:browser" to "Výchozí prohlížeč",
+        "builtin:search" to "Hledání Google",
+        "builtin:voice" to "Hlasové hledání",
+        "builtin:lens" to "Google Lens",
         "builtin:dial" to "Telefon (číselník)",
         "builtin:sms" to "Zprávy",
         "builtin:camera" to "Fotoaparát",
         "builtin:calendar" to "Kalendář",
         "builtin:alarms" to "Budíky",
-        "builtin:search" to "Hledání Google",
+        "builtin:weather" to "Aplikace Počasí (a obnovit data)",
+        "builtin:system_settings" to "Nastavení telefonu",
+        "builtin:network" to "Nastavení sítě",
+        "builtin:battery" to "Baterie",
         "builtin:settings" to "Nastavení Glass Widgets",
     )
 
-    /** The action behind a tap key: configurable slots first, fixed tiles otherwise. */
+    /** The action behind a tap key. Every tile can be pointed elsewhere in the settings. */
     fun forKey(prefs: Prefs, key: String): String = when (key) {
         in Prefs.SLOT_KEYS -> prefs.slot(key).action
-        "clock" -> "builtin:alarms"
-        "date" -> "builtin:calendar"
-        "weather" -> "builtin:weather"
-        "network" -> "builtin:network"
-        "battery" -> "builtin:battery"
-        "profile" -> "builtin:settings"
-        "search" -> "builtin:search"
-        "mic" -> "builtin:voice"
-        "lens" -> "builtin:lens"
+        in Prefs.DEFAULT_ACTIONS -> prefs.action(key)
         else -> "builtin:settings"
     }
 
     /** What a screen reader says for the piece [key]. */
-    fun describe(ctx: Context, prefs: Prefs, key: String): String = when (key) {
-        "clock" -> "Hodiny, otevře budíky"
-        "date" -> "Datum, otevře kalendář"
-        "weather" -> "Počasí"
-        "network" -> "Síť"
-        "battery" -> "Baterie"
-        "profile" -> "Nastavení Glass Widgets"
-        "search" -> "Hledání Google"
-        "mic" -> "Hlasové hledání"
-        "lens" -> "Google Lens"
-        else -> label(ctx, forKey(prefs, key))
+    fun describe(ctx: Context, prefs: Prefs, key: String): String {
+        val opens = label(ctx, forKey(prefs, key))
+        return Prefs.TILE_NAMES[key]?.let { "$it, otevře: $opens" } ?: opens
+    }
+
+    /** The icon of a search-bar button: the chosen one, or one that fits what the button opens. */
+    fun iconFor(prefs: Prefs, key: String): String = prefs.icon(key) ?: when (key) {
+        "search" -> if (prefs.action(key) == "builtin:search") "google_fill" else "search_line"
+        "mic" -> "mic_fill"
+        else -> "camera_lens_fill"
     }
 
     fun label(ctx: Context, action: String): String {
@@ -63,13 +63,7 @@ object Actions {
     }
 
     fun run(ctx: Context, action: String) {
-        if (action == "builtin:weather") {
-            if (Prefs(ctx).hasPlace) {
-                RefreshJob.now(ctx)
-                Toast.makeText(ctx.applicationContext, "Aktualizuji počasí…", Toast.LENGTH_SHORT).show()
-                return
-            }
-        }
+        if (action == "builtin:weather" && Prefs(ctx).hasPlace) RefreshJob.now(ctx)
         for (intent in candidates(ctx, action)) {
             try {
                 ctx.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -78,7 +72,16 @@ object Actions {
                 // not installed or not allowed: try the next candidate
             }
         }
-        Toast.makeText(ctx.applicationContext, "Nepodařilo se otevřít: ${label(ctx, action)}", Toast.LENGTH_SHORT).show()
+        val message = if (action == "builtin:weather") "Počasí se aktualizuje. Aplikaci, kterou má dlaždice otevírat, vybereš v Glass Widgets."
+        else "Nepodařilo se otevřít: ${label(ctx, action)}"
+        Toast.makeText(ctx.applicationContext, message, Toast.LENGTH_LONG).show()
+    }
+
+    /** The package of the browser that opens web links by default, if one is set. */
+    fun defaultBrowser(ctx: Context): String? {
+        val probe = Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com")).addCategory(Intent.CATEGORY_BROWSABLE)
+        val pkg = ctx.packageManager.resolveActivity(probe, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
+        return pkg?.takeIf { it != "android" && !it.contains("resolver", ignoreCase = true) }
     }
 
     private fun candidates(ctx: Context, action: String): List<Intent> {
@@ -87,6 +90,12 @@ object Actions {
         // From the weather tile the settings open on the question the tile is waiting for.
         val settings = Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_ASK_LOCATION, action == "builtin:weather")
         return when (action) {
+            "builtin:browser" -> listOfNotNull(
+                defaultBrowser(ctx)?.let(::app),
+                Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_BROWSER),
+                Intent(Intent.ACTION_WEB_SEARCH),
+            )
+            "builtin:system_settings" -> listOf(Intent(Settings.ACTION_SETTINGS))
             "builtin:dial" -> listOf(Intent(Intent.ACTION_DIAL))
             "builtin:sms" -> listOf(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MESSAGING))
             "builtin:camera" -> listOf(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA))
@@ -112,7 +121,9 @@ object Actions {
                 app("com.google.ar.lens"),
                 app(GOOGLE),
             )
-            "builtin:weather", "builtin:settings" -> listOf(settings)
+            // With a place known the tile opens a weather app; without one, the question it waits for.
+            "builtin:weather" -> if (Prefs(ctx).hasPlace) WEATHER_APPS.mapNotNull(::app) else listOf(settings)
+            "builtin:settings" -> listOf(settings)
             else -> listOfNotNull(app(action.removePrefix("app:")))
         }
     }

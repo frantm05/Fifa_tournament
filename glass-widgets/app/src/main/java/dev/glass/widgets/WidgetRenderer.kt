@@ -4,6 +4,7 @@ import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.Point
 import android.graphics.Rect
@@ -31,13 +32,15 @@ import kotlin.math.roundToInt
 enum class Kind { CLOCK, INFO, DOCK }
 
 /**
- * One tappable part of a widget. Each piece becomes its own view, so a press scales and
- * lights up just that piece. [shadow] is what it casts on the wallpaper; it goes on the
+ * One tappable part of a widget. Each piece becomes its own view, so a press lights up
+ * just that piece. [shadow] is what it casts on the wallpaper; it goes on the
  * layer under all pieces and stays put while the piece is pressed.
  */
 class Piece(
     val key: String, val box: Box, val shape: Shape,
     val shadow: (Painter.() -> Unit)? = null,
+    /** true if the piece is mostly white, so its pressed veil has to darken instead of lighten. */
+    val light: Boolean = false,
     val draw: Painter.() -> Unit,
 ) {
     /** The whole pixels the piece touches: the bounds of its view inside the widget. */
@@ -49,6 +52,9 @@ object WidgetRenderer {
     /** The frame of each piece (it takes the tap) and the picture inside it (it shows the press). */
     val FRAME_IDS = intArrayOf(R.id.e0, R.id.e1, R.id.e2, R.id.e3, R.id.e4, R.id.e5, R.id.e6)
     val PICTURE_IDS = intArrayOf(R.id.i0, R.id.i1, R.id.i2, R.id.i3, R.id.i4, R.id.i5, R.id.i6)
+    val VEIL_IDS = intArrayOf(R.id.h0, R.id.h1, R.id.h2, R.id.h3, R.id.h4, R.id.h5, R.id.h6)
+    const val VEIL_ON_DARK = 0x3DFFFFFF
+    const val VEIL_ON_LIGHT = 0x33000000
     private const val PX = TypedValue.COMPLEX_UNIT_PX
 
     /** Launcher-reported size of widget [id] in portrait, in dp. */
@@ -96,6 +102,8 @@ object WidgetRenderer {
             val b = piece.bounds
             rv.setImageViewBitmap(PICTURE_IDS[i], painter.layer(b.left, b.top, b.width(), b.height()) { piece.draw(painter) })
             place(rv, viewId, b.left, b.top, b.width(), b.height())
+            rv.setColorStateList(VEIL_IDS[i], "setBackgroundTintList",
+                ColorStateList.valueOf(if (piece.light) VEIL_ON_LIGHT else VEIL_ON_DARK))
             rv.setContentDescription(viewId, Actions.describe(ctx, prefs, piece.key))
             if (interactive) rv.setOnClickPendingIntent(viewId, tap(ctx, id, piece.key))
             rv.setViewVisibility(viewId, View.VISIBLE)
@@ -151,8 +159,7 @@ object WidgetRenderer {
     }
 
     private fun clockPieces(ctx: Context, prefs: Prefs, l: ClockLayout, now: Date): List<Piece> {
-        val locale = Locale.getDefault()
-        fun fmt(pattern: String) = SimpleDateFormat(pattern, locale).format(now)
+        fun fmt(pattern: String) = SimpleDateFormat(pattern, Locale.getDefault()).format(now)
         return listOf(
             Piece("clock", l.clockTile, Shape.ROUND, { castShadow(l.clockTile, Shape.ROUND, l.radius) }) {
                 glass(l.clockTile, Shape.ROUND, l.radius)
@@ -163,8 +170,8 @@ object WidgetRenderer {
             Piece("date", l.datePill, Shape.PILL, { castShadow(l.datePill, Shape.PILL) }) {
                 glass(l.datePill, Shape.PILL)
                 if (!prefs.systemClock) {
-                    // Day, month and year in the order the phone's region uses.
-                    label(l.dateText, l.labelEm, fmt("EEE") to 1f, fmt(DateFormat.getBestDateTimePattern(locale, "ddMMyy")) to 1f)
+                    // Day, month and year the way the country writes them (or as chosen in the settings).
+                    label(l.dateText, l.labelEm, fmt("EEE") to 1f, fmt(Region.datePattern(ctx, prefs)) to 1f)
                 }
                 disc(l.dateCircle, Slot.ACCENT)
                 icon("calendar_2_fill", l.dateCircle.cx, l.dateCircle.cy, l.pillH * 0.34f)
@@ -191,7 +198,7 @@ object WidgetRenderer {
                     else -> {
                         val look = WeatherCodes.look(prefs.weatherCode, prefs.isDay)
                         icon(look.icon, cx, cy, size, ink)
-                        label(l.weatherText, l.labelEm, look.label to 1f, "${prefs.temp.roundToInt()}°${prefs.tempUnit}" to 1f)
+                        label(l.weatherText, l.labelEm, look.label to 1f, temperature(prefs.temp, prefs.tempUnit, Region.fahrenheit(ctx, prefs)) to 1f)
                     }
                 }
             },
@@ -221,7 +228,7 @@ object WidgetRenderer {
                 for ((key, box) in socials) if (prefs.slot(key).style != Slot.GLASS) discShadow(box)
             },
         ) + socials.map { (key, box) ->
-            Piece(key, box, Shape.CIRCLE) {
+            Piece(key, box, Shape.CIRCLE, light = prefs.slot(key).style == Slot.WHITE) {
                 val slot = prefs.slot(key)
                 disc(box, slot.style, onTile = false)
                 icon(slot.icon, box.cx, box.cy, box.w * 0.42f, inkOn(slot.style))
@@ -231,7 +238,7 @@ object WidgetRenderer {
 
     private fun dockPieces(prefs: Prefs, l: DockLayout): List<Piece> =
         l.buttons.mapIndexed { i, box ->
-            Piece("dock${i + 1}", box, Shape.CIRCLE, { castShadow(box, Shape.CIRCLE) }) {
+            Piece("dock${i + 1}", box, Shape.CIRCLE, { castShadow(box, Shape.CIRCLE) }, light = prefs.slot("dock${i + 1}").style == Slot.WHITE) {
                 val slot = prefs.slot("dock${i + 1}")
                 disc(box, slot.style, onTile = false)
                 icon(slot.icon, box.cx, box.cy, box.w * 0.36f, inkOn(slot.style))
@@ -239,11 +246,24 @@ object WidgetRenderer {
         } + listOf(
             Piece("search", l.searchPill, Shape.PILL, { castShadow(l.searchPill, Shape.PILL) }) {
                 glass(l.searchPill, Shape.PILL)
-                icon("google_fill", l.googleIcon.cx, l.googleIcon.cy, l.iconSize * 1.12f)
+                icon(Actions.iconFor(prefs, "search"), l.googleIcon.cx, l.googleIcon.cy, l.iconSize * 1.12f)
             },
-            Piece("mic", l.micButton, Shape.CIRCLE) { icon("mic_fill", l.micIcon.cx, l.micIcon.cy, l.iconSize * 1.12f) },
-            Piece("lens", l.lensButton, Shape.CIRCLE) { icon("camera_lens_fill", l.lensIcon.cx, l.lensIcon.cy, l.iconSize * 1.12f) },
+            Piece("mic", l.micButton, Shape.CIRCLE) { icon(Actions.iconFor(prefs, "mic"), l.micIcon.cx, l.micIcon.cy, l.iconSize * 1.12f) },
+            Piece("lens", l.lensButton, Shape.CIRCLE) { icon(Actions.iconFor(prefs, "lens"), l.lensIcon.cx, l.lensIcon.cy, l.iconSize * 1.12f) },
         )
+
+    /**
+     * The stored temperature in the wanted unit. The stored one may still be in the other unit
+     * until the next download, e.g. right after the unit was changed.
+     */
+    fun temperature(stored: Float, storedUnit: String, fahrenheit: Boolean): String {
+        val value = when {
+            fahrenheit && storedUnit != "F" -> stored * 9f / 5f + 32f
+            !fahrenheit && storedUnit == "F" -> (stored - 32f) * 5f / 9f
+            else -> stored
+        }
+        return "${value.roundToInt()}°${if (fahrenheit) "F" else "C"}"
+    }
 
     fun carrier(ctx: Context): String {
         val tm = ctx.getSystemService(TelephonyManager::class.java)

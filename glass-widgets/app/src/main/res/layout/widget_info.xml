@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   A placed widget. `bg` holds the shadows the tiles cast. Each tile is a frame (e0, e1, …)
-  placed in pixels by WidgetRenderer (the geometry lives in core/Layout.kt) with the tile's
-  picture inside (i0, i1, …). The frame takes the tap and never moves, so the launcher
-  reports its true position; the picture follows the frame's pressed state and does the
-  visible part: it sinks a little and shows a ripple in the tile's own shape. That keeps
-  touch feedback on the tile that was touched. The widget's outer frame is not clickable.
+  placed in pixels by WidgetRenderer (the geometry lives in core/Layout.kt). Inside it are
+  the tile's picture (i0, i1, …) and a veil in the tile's shape (h0, h1, …) that lights up
+  while the frame is pressed, so touch feedback stays on the tile that was touched.
+  Nothing is animated by moving or scaling: HyperOS replays such animations from zero on
+  every widget update. The widget's outer frame is not clickable.
 -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
@@ -19,9 +19,9 @@
         android:importantForAccessibility="no"
         android:scaleType="fitXY" />
 
-    <FrameLayout android:id="@+id/e0" style="@style/TileFrame"><ImageView android:id="@+id/i0" style="@style/Tile.Pill" /></FrameLayout>
-    <FrameLayout android:id="@+id/e1" style="@style/TileFrame"><ImageView android:id="@+id/i1" style="@style/Tile.Pill" /></FrameLayout>
-    <FrameLayout android:id="@+id/e2" style="@style/TileFrame"><ImageView android:id="@+id/i2" style="@style/Tile.Round.Container" /></FrameLayout>
-    <FrameLayout android:id="@+id/e3" style="@style/TileFrame"><ImageView android:id="@+id/i3" style="@style/Tile.Circle" /></FrameLayout>
-    <FrameLayout android:id="@+id/e4" style="@style/TileFrame"><ImageView android:id="@+id/i4" style="@style/Tile.Circle" /></FrameLayout>
+    <FrameLayout android:id="@+id/e0" style="@style/TileFrame"><ImageView android:id="@+id/i0" style="@style/Tile" /><ImageView android:id="@+id/h0" style="@style/Veil.Pill" /></FrameLayout>
+    <FrameLayout android:id="@+id/e1" style="@style/TileFrame"><ImageView android:id="@+id/i1" style="@style/Tile" /><ImageView android:id="@+id/h1" style="@style/Veil.Pill" /></FrameLayout>
+    <FrameLayout android:id="@+id/e2" style="@style/TileFrame"><ImageView android:id="@+id/i2" style="@style/Tile" /><ImageView android:id="@+id/h2" style="@style/Veil.Round" /></FrameLayout>
+    <FrameLayout android:id="@+id/e3" style="@style/TileFrame"><ImageView android:id="@+id/i3" style="@style/Tile" /><ImageView android:id="@+id/h3" style="@style/Veil.Circle" /></FrameLayout>
+    <FrameLayout android:id="@+id/e4" style="@style/TileFrame"><ImageView android:id="@+id/i4" style="@style/Tile" /><ImageView android:id="@+id/h4" style="@style/Veil.Circle" /></FrameLayout>
 </FrameLayout>

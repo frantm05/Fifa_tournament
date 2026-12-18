@@ -1,20 +1,21 @@
 package dev.glass.widgets
 
 import android.app.Activity
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.os.BatteryManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Point
-import android.graphics.drawable.RippleDrawable
+import android.telephony.TelephonyManager
 import android.view.View
 import android.widget.FrameLayout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -22,6 +23,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
@@ -134,14 +136,18 @@ class WidgetShotTest {
             val picture = placed.findViewById<View>(WidgetRenderer.PICTURE_IDS[i])
             assertEquals(View.VISIBLE, tile.visibility)
             assertTrue("${piece.key} takes its own taps", tile.hasOnClickListeners())
-            assertEquals("the frame that reports the position must not move when pressed", null, tile.stateListAnimator)
-            assertTrue("${piece.key}'s picture follows the press of its own frame", picture.isDuplicateParentStateEnabled && picture.parent === tile)
-            assertNotNull("and sinks", picture.stateListAnimator)
-            assertTrue("and ripples in its own shape", picture.foreground is RippleDrawable)
+            val veil = placed.findViewById<View>(WidgetRenderer.VEIL_IDS[i])
+            // HyperOS replayed view animations on every widget update, so nothing may move or scale.
+            assertEquals(null, tile.stateListAnimator)
+            assertEquals(null, picture.stateListAnimator)
+            assertTrue("${piece.key}'s veil follows the press of its own frame", veil.isDuplicateParentStateEnabled && veil.parent === tile)
+            assertEquals("a white button darkens, everything else lights up",
+                if (piece.light) WidgetRenderer.VEIL_ON_LIGHT else WidgetRenderer.VEIL_ON_DARK, veil.backgroundTintList?.defaultColor)
             tile.isPressed = true
-            assertTrue(picture.isPressed)
+            assertTrue(veil.isPressed)
             assertTrue("pressing one tile leaves the others alone",
-                WidgetRenderer.PICTURE_IDS.filterIndexed { j, _ -> j != i }.none { placed.findViewById<View>(it)?.isPressed == true })
+                WidgetRenderer.VEIL_IDS.filterIndexed { j, _ -> j != i }.none { placed.findViewById<View>(it)?.isPressed == true })
+            assertEquals("the picture stays where it is", 1f, picture.scaleX)
             tile.isPressed = false
             assertEquals(piece.key, piece.bounds, android.graphics.Rect(tile.left, tile.top, tile.right, tile.bottom))
             assertTrue(tile.contentDescription.isNotEmpty())
@@ -184,6 +190,56 @@ class WidgetShotTest {
         } finally {
             Locale.setDefault(before)
         }
+    }
+
+    @Test fun anEnglishPhoneWithACzechSimWritesTheDateAndTemperatureTheCzechWay() {
+        val before = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.US)
+            shadowOf(ctx.getSystemService(TelephonyManager::class.java)).setSimCountryIso("cz")
+            assertEquals("CZ", Region.country(ctx))
+            val prefs = Prefs(ctx)
+            assertTrue(!Region.fahrenheit(ctx, prefs))
+            val date = java.text.SimpleDateFormat(Region.datePattern(ctx, prefs), Locale.US).format(Date(NOON))
+            assertTrue("day first with dots, got $date", Regex("""\d{1,2}\. ?12\. ?\d{2}""").matches(date))
+            prefs.dateMode = "mdy"; prefs.unitMode = "F"
+            assertEquals("MM/dd/yy", Region.datePattern(ctx, prefs))
+            assertTrue(Region.fahrenheit(ctx, prefs))
+        } finally {
+            Locale.setDefault(before)
+            shadowOf(ctx.getSystemService(TelephonyManager::class.java)).setSimCountryIso("")
+            Prefs(ctx).apply { dateMode = Region.AUTO; unitMode = Region.AUTO }
+        }
+    }
+
+    @Test fun everyTileCanBePointedAtAnotherApp() {
+        val prefs = Prefs(ctx)
+        assertEquals("builtin:system_settings", Actions.forKey(prefs, "profile"))
+        assertEquals("the search bar opens the default browser, not a fixed app", "builtin:browser", Actions.forKey(prefs, "search"))
+        assertEquals("search_line", Actions.iconFor(prefs, "search"))
+        for (key in Prefs.TILE_NAMES.keys) {
+            prefs.setAction(key, "app:org.example.$key")
+            assertEquals("app:org.example.$key", Actions.forKey(prefs, key))
+            prefs.setAction(key, Prefs.DEFAULT_ACTIONS.getValue(key))
+        }
+        prefs.setAction("search", "builtin:search")
+        assertEquals("google_fill", Actions.iconFor(prefs, "search"))
+        prefs.setAction("search", "builtin:browser")
+        assertTrue(Actions.BUILTINS.keys.containsAll(Prefs.DEFAULT_ACTIONS.values))
+    }
+
+    @Test fun searchOpensTheBrowserThatIsSetAsDefault() {
+        val brave = ComponentName("com.brave.browser", "com.brave.browser.Main")
+        shadowOf(ctx.packageManager).apply {
+            addActivityIfNotPresent(brave)
+            addIntentFilterForActivity(brave, IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) })
+            addIntentFilterForActivity(brave, IntentFilter(Intent.ACTION_VIEW).apply {
+                addCategory(Intent.CATEGORY_DEFAULT); addCategory(Intent.CATEGORY_BROWSABLE); addDataScheme("https")
+            })
+        }
+        assertEquals("com.brave.browser", Actions.defaultBrowser(ctx))
+        Actions.run(ctx, "builtin:browser")
+        assertEquals(brave, shadowOf(ctx as android.app.Application).nextStartedActivity.component)
     }
 
     @Test fun weatherTileAsksForLocationUntilAPlaceIsKnown() {

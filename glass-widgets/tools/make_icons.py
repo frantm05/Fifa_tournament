@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Converts Phosphor icons (MIT) into Android vector drawables (res/drawable/ic_*.xml).
+"""Converts Phosphor icons (MIT) into Android vector drawables (res/drawable/ic_*.xml)
+and adds the few icons drawn for this app (CUSTOM).
 
 The drawable names are the ones the app has used since 1.0 (they are stored in the
 settings of installed widgets), so each maps to the Phosphor icon that replaces it.
@@ -17,7 +18,7 @@ ICONS = {
     "camera_fill": "camera-fill", "camera_lens_fill": "aperture-fill", "image_fill": "image-fill",
     "gallery_fill": "images-fill",
     # brands
-    "youtube_fill": "youtube-logo-fill", "google_fill": "google-logo-bold", "facebook_fill": "facebook-logo-fill",
+    "youtube_fill": "youtube-logo-fill", "google_fill": "google-logo-bold",
     "instagram_line": "instagram-logo-bold", "messenger_fill": "messenger-logo-fill",
     "whatsapp_fill": "whatsapp-logo-fill", "telegram_fill": "telegram-logo-fill", "discord_fill": "discord-logo-fill",
     "twitter_x_fill": "x-logo-bold", "tiktok_fill": "tiktok-logo-fill", "snapchat_fill": "snapchat-logo-fill",
@@ -43,6 +44,14 @@ ICONS = {
     "snowy_fill": "cloud-snow-fill", "thunderstorms_fill": "cloud-lightning-fill", "hail_fill": "cloud-snow-fill",
 }
 
+# Drawn for this app where Phosphor has nothing that reads well small. Phosphor's Facebook logo
+# is an "f" cut out of a filled circle, which turns into a blob on a round button: a plain "f".
+CUSTOM = {
+    "facebook_fill": "M146,230V146h28a8,8,0,0,0,7.9-6.7l4-24A8,8,0,0,0,178,106H146V88c0-12.5,6.5-20,21-20h13a8,8,0,0,0,8-8V36.6"
+                     "a8,8,0,0,0-6.9-7.9A150,150,0,0,0,161,27c-32.5,0-53,20.5-53,54v25H82a8,8,0,0,0-8,8v24a8,8,0,0,0,8,8h26v84"
+                     "a8,8,0,0,0,8,8h22A8,8,0,0,0,146,230Z",
+}
+
 TEMPLATE = """<vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
@@ -61,7 +70,10 @@ def main(src, dst):
         assert paths and "<circle" not in svg and "<rect" not in svg and "<line" not in svg, icon
         body = "\n".join('    <path android:fillColor="#FFFFFFFF" android:pathData="%s" />' % d for d in paths)
         (dst / ("ic_" + name + ".xml")).write_text(TEMPLATE % body)
-    print("wrote", len(ICONS), "icons")
+    for name, d in CUSTOM.items():
+        body = '    <path android:fillColor="#FFFFFFFF" android:pathData="%s" />' % d
+        (dst / ("ic_" + name + ".xml")).write_text(TEMPLATE % body)
+    print("wrote", len(ICONS), "Phosphor icons and", len(CUSTOM), "of our own")
 
 if __name__ == "__main__":
     main(sys.argv[1], sys.argv[2])

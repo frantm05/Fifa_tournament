@@ -7,7 +7,7 @@ z KWGT, u které na HyperOS mizely ikony.
 | --- | --- |
 | Hodiny | čas, datum, počasí |
 | Info | operátor, baterie, profil a dvě tlačítka |
-| Dock | čtyři tlačítka aplikací a hledání Google |
+| Dock | čtyři tlačítka aplikací a hledání (výchozí prohlížeč) |
 
 Hotové APK je v [`dist/GlassWidgets.apk`](dist/GlassWidgets.apk) (Android 12 a novější).
 
@@ -43,16 +43,31 @@ zarovnání vyžádá znovu.
 
 ## Odezva na dotek
 
-Po zarovnání je každá dlaždice a každé tlačítko samostatný prvek. Dotek stiskne jen ten
-jeden: lehce se zmenší, přejede přes něj vlna v jeho vlastním tvaru a po puštění se vrátí.
+Po zarovnání je každá dlaždice a každé tlačítko samostatný prvek. Dotek zvýrazní jen ten
+jeden: rozsvítí se v jeho vlastním tvaru (bílé tlačítko ztmavne) a po puštění zhasne.
 Rám widgetu sám na dotek nereaguje.
+
+Nic se při tom nehýbe ani nezmenšuje, a to záměrně: launcher HyperOS přehrával animaci
+zmenšení od nuly při každém překreslení widgetu (i při změně minuty), takže dlaždice
+problikávaly.
+
+## Co se otevře po klepnutí
+
+Každou dlaždici jde v aplikaci nasměrovat na libovolnou aplikaci nebo vestavěnou akci.
+Výchozí stav: hodiny → budíky, datum → kalendář, počasí → aplikace Počasí (a obnovení dat),
+síť a baterie → příslušné nastavení, profil → nastavení telefonu, hledání → **výchozí
+prohlížeč telefonu**, mikrofon → hlasové hledání, pravé tlačítko → Google Lens. Tlačítkům
+ve vyhledávacím řádku jde změnit i ikona.
 
 ## Co se bere z telefonu
 
 - **Poloha pro počasí**: přibližná poloha telefonu, zaokrouhlená asi na kilometr; posílá se
   jen službě Open-Meteo. S povolením „vždy“ se obnovuje i na pozadí, jinak při otevření
   aplikace a při klepnutí na widget. Ruční výběr města zůstává jako druhá možnost.
-- **Jednotky teploty, pořadí data, 12/24 h, jazyk dne v týdnu**: podle nastavení telefonu.
+- **Jednotky teploty a zápis data**: podle země, kde se telefon používá (SIM karta, pak síť,
+  až nakonec jazyk telefonu) – anglicky nastavený telefon v Česku tak ukazuje °C a 18.12.
+  Obojí jde v aplikaci nastavit ručně.
+- **12/24 h a jazyk dne v týdnu**: podle nastavení telefonu.
 - **Operátor a baterie**: ze systému.
 - **Tapeta pro sklo**: viz výše.
 

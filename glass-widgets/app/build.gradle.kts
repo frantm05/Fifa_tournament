@@ -11,8 +11,8 @@ android {
         applicationId = "dev.glass.widgets"
         minSdk = 31
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "1.2"
     }
     signingConfigs {
         // A fixed key committed with the project so every build installs over the last one.

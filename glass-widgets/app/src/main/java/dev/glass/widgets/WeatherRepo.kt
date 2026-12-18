@@ -5,7 +5,6 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
-import java.util.Locale
 
 data class Place(val name: String, val detail: String, val lat: Float, val lon: Float)
 
@@ -18,7 +17,7 @@ object WeatherRepo {
         val prefs = Prefs(ctx)
         Locator.update(ctx, wait = true)   // a move to another place resets weatherAt
         if (!prefs.hasPlace) return false
-        val unit = if (fahrenheit(Locale.getDefault())) "F" else "C"
+        val unit = if (Region.fahrenheit(ctx, prefs)) "F" else "C"
         if (!force && unit == prefs.tempUnit && System.currentTimeMillis() - prefs.weatherAt < MAX_AGE_MS) return false
         val json = get(
             "https://api.open-meteo.com/v1/forecast?latitude=${prefs.lat}&longitude=${prefs.lon}" +
@@ -33,18 +32,6 @@ object WeatherRepo {
         prefs.weatherAt = System.currentTimeMillis()
         return true
     }
-
-    /**
-     * Whether temperatures are shown in Fahrenheit: the unit chosen in the phone's regional
-     * preferences if there is one, otherwise what the region uses.
-     */
-    fun fahrenheit(locale: Locale): Boolean = when (locale.getUnicodeLocaleType("mu")) {
-        "fahrenhe" -> true
-        "celsius", "kelvin" -> false
-        else -> locale.country in FAHRENHEIT_REGIONS
-    }
-
-    private val FAHRENHEIT_REGIONS = setOf("US", "BS", "BZ", "KY", "PW", "LR", "FM", "MH", "PR", "GU", "VI")
 
     fun search(query: String): List<Place> {
         val json = get(

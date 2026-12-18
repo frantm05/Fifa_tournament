@@ -24,34 +24,31 @@
         <item name="android:clipChildren">false</item>
     </style>
 
-    <!-- The tile's picture: it mirrors the frame's pressed state. -->
+    <!-- The tile's picture. It never moves: launchers replay view animations on every widget update. -->
     <style name="Tile">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">match_parent</item>
         <item name="android:scaleType">fitXY</item>
+        <item name="android:importantForAccessibility">no</item>
+    </style>
+
+    <!-- The veil over the picture that shows the frame's pressed state. -->
+    <style name="Veil">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">match_parent</item>
         <item name="android:duplicateParentState">true</item>
         <item name="android:importantForAccessibility">no</item>
-        <item name="android:stateListAnimator">@animator/press</item>
     </style>
 
-    <style name="Tile.Round">
-        <item name="android:foreground">@drawable/ripple_round</item>
+    <style name="Veil.Round">
+        <item name="android:background">@drawable/veil_round</item>
     </style>
 
-    <style name="Tile.Pill">
-        <item name="android:foreground">@drawable/ripple_pill</item>
+    <style name="Veil.Pill">
+        <item name="android:background">@drawable/veil_pill</item>
     </style>
 
-    <style name="Tile.Circle">
-        <item name="android:foreground">@drawable/ripple_circle</item>
-    </style>
-
-    <!-- A tile with buttons of its own on top: it must not shrink away from under them. -->
-    <style name="Tile.Round.Container">
-        <item name="android:stateListAnimator">@animator/press_small</item>
-    </style>
-
-    <style name="Tile.Pill.Container">
-        <item name="android:stateListAnimator">@animator/press_small</item>
+    <style name="Veil.Circle">
+        <item name="android:background">@drawable/veil_circle</item>
     </style>
 </resources>

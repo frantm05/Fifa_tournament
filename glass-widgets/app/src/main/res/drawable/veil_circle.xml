@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Touch feedback: a veil in the tile's shape that lights up while it is pressed and fades out.
+     WidgetRenderer tints it (light on glass, dark on white). Nothing here moves or scales. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:enterFadeDuration="40" android:exitFadeDuration="220">
+    <item android:state_pressed="true">
+        <shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape>
+    </item>
+    <item>
+        <shape android:shape="oval"><solid android:color="#00FFFFFF" /></shape>
+    </item>
+</selector>

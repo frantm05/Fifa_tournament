@@ -96,6 +96,14 @@ class Prefs(ctx: Context) {
     var tempUnit: String
         get() = sp.getString("tempUnit", "C")!!
         set(v) = sp.edit().putString("tempUnit", v).apply()
+    /** "auto" (by country), "C" or "F": the unit the user wants; see Region. */
+    var unitMode: String
+        get() = sp.getString("unitMode", Region.AUTO)!!
+        set(v) = sp.edit().putString("unitMode", v).apply()
+    /** "auto" (by country) or a key of Region.DATE_PATTERNS. */
+    var dateMode: String
+        get() = sp.getString("dateMode", Region.AUTO)!!
+        set(v) = sp.edit().putString("dateMode", v).apply()
     var weatherCode: Int
         get() = sp.getInt("wcode", -1)
         set(v) = sp.edit().putInt("wcode", v).apply()
@@ -110,6 +118,16 @@ class Prefs(ctx: Context) {
         sp.getString("slot_$key", null)?.let(Slot::decode) ?: DEFAULT_SLOTS.getValue(key)
 
     fun setSlot(key: String, slot: Slot) = sp.edit().putString("slot_$key", slot.encode()).apply()
+
+    /** What a tap on the fixed tile [key] opens (an Actions string). */
+    fun action(key: String): String = sp.getString("act_$key", null) ?: DEFAULT_ACTIONS.getValue(key)
+
+    fun setAction(key: String, action: String) = sp.edit().putString("act_$key", action).apply()
+
+    /** The icon of a search-bar button, or null for the default that fits its action. */
+    fun icon(key: String): String? = sp.getString("icon_$key", null)
+
+    fun setIcon(key: String, icon: String) = sp.edit().putString("icon_$key", icon).apply()
 
     fun cal(id: Int): Cal? = sp.getString("cal_$id", null)?.split(",")?.mapNotNull { it.toIntOrNull() }
         ?.takeIf { it.size == 6 }?.let { Cal(it[0], it[1], it[2], it[3], it[4], it[5]) }
@@ -135,6 +153,19 @@ class Prefs(ctx: Context) {
             "dock3" to "Dock – 3. tlačítko", "dock4" to "Dock – 4. tlačítko",
             "social1" to "Profil – levé tlačítko", "social2" to "Profil – pravé tlačítko",
         )
+        /** The tiles whose look is fixed but whose tap can be pointed anywhere. */
+        val TILE_NAMES = linkedMapOf(
+            "clock" to "Hodiny", "date" to "Datum", "weather" to "Počasí",
+            "network" to "Síť", "battery" to "Baterie", "profile" to "Profil (dlaždice s pozdravem)",
+            "search" to "Hledání – celý řádek", "mic" to "Hledání – mikrofon", "lens" to "Hledání – pravé tlačítko",
+        )
+        val DEFAULT_ACTIONS = mapOf(
+            "clock" to "builtin:alarms", "date" to "builtin:calendar", "weather" to "builtin:weather",
+            "network" to "builtin:network", "battery" to "builtin:battery", "profile" to "builtin:system_settings",
+            "search" to "builtin:browser", "mic" to "builtin:voice", "lens" to "builtin:lens",
+        )
+        /** Tiles of the search bar: they also have an icon that can be changed. */
+        val ICON_TILES = listOf("search", "mic", "lens")
         val DEFAULT_SLOTS = mapOf(
             "dock1" to Slot("phone_fill", "builtin:dial", Slot.GLASS),
             "dock2" to Slot("chat_lines", "builtin:sms", Slot.GLASS),

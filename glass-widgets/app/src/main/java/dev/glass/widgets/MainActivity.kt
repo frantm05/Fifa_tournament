@@ -30,6 +30,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.GridView
+import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -38,6 +39,9 @@ import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import dev.glass.widgets.core.centerCrop
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.concurrent.Executors
 import kotlin.concurrent.thread
 import kotlin.math.roundToInt
@@ -48,6 +52,8 @@ class MainActivity : Activity() {
     private lateinit var content: LinearLayout
     private val ui = Handler(Looper.getMainLooper())
     private val painter = Executors.newSingleThreadExecutor()
+    /** Section titles and their headings, for the shortcuts at the top. */
+    private val sections = mutableListOf<Pair<String, View>>()
     private val applyLater = Runnable { applyChanges() }
     private var scrollY = 0
 
@@ -118,6 +124,25 @@ class MainActivity : Activity() {
 
         Kind.values().forEachIndexed { i, kind -> content.addView(preview(kind, i)) }
 
+        // Shortcuts to the sections below; filled in as the sections are added.
+        sections.clear()
+        val jumps = LinearLayout(this)
+        content.addView(HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(jumps)
+        })
+
+        section("Profil", "Pozdrav, jméno a fotka na dlaždici profilu. Co se po klepnutí na ni otevře, nastavíš hned níže.")
+        field("Pozdrav", prefs.greeting) { prefs.greeting = it }
+        field("Jméno", prefs.name) { prefs.name = it }
+        content.addView(button("Vybrat profilovou fotku") { pick(REQ_AVATAR) })
+
+        section("Co se otevře po klepnutí", "Každou dlaždici jde nasměrovat na jinou aplikaci. Hledání otevírá tvůj výchozí prohlížeč${Actions.defaultBrowser(this)?.let { " (${Actions.label(this, "app:$it")})" } ?: ""}.")
+        Prefs.TILE_NAMES.keys.forEach { content.addView(tileRow(it)) }
+
+        section("Kulatá tlačítka", "Klepni na řádek a změň aplikaci, ikonu nebo styl.")
+        Prefs.SLOT_KEYS.forEach { content.addView(slotRow(it)) }
+
         val live = Wallpaper.livePackage(this)
         val fromLive = Wallpaper.fromLive(this)
         val known = Wallpaper.installedKnown(this)
@@ -173,6 +198,11 @@ class MainActivity : Activity() {
             isChecked = prefs.systemClock
             setOnCheckedChangeListener { _, on -> prefs.systemClock = on; Ticker.schedule(context); applyChanges() }
         })
+        content.addView(button("Formát data: ${dateLabel(prefs.dateMode)}") {
+            val modes = listOf(Region.AUTO) + Region.DATE_PATTERNS.keys
+            AlertDialog.Builder(this).setTitle("Formát data")
+                .setItems(modes.map(::dateLabel).toTypedArray()) { _, i -> prefs.dateMode = modes[i]; updateWidgets(); rebuild() }.show()
+        })
 
         section("Barva akcentu", null)
         content.addView(LinearLayout(this).apply {
@@ -187,11 +217,6 @@ class MainActivity : Activity() {
                 }, LinearLayout.LayoutParams(40.dp, 40.dp).apply { rightMargin = 10.dp })
             }
         })
-
-        section("Profil", null)
-        field("Pozdrav", prefs.greeting) { prefs.greeting = it }
-        field("Jméno", prefs.name) { prefs.name = it }
-        content.addView(button("Vybrat profilovou fotku") { pick(REQ_AVATAR) })
 
         section("Počasí", when {
             !prefs.autoPlace && prefs.hasPlace -> "Místo: ${prefs.city}"
@@ -226,10 +251,16 @@ class MainActivity : Activity() {
             }
             row(city, button("Hledat") { searchCity(city.text.toString().trim()) }, weights = floatArrayOf(1f, 0f))
         }
-        content.addView(text("Jednotky teploty, pořadí data a 12/24hodinový čas se berou z nastavení telefonu.", 13f, MUTED).pad(top = 8))
-
-        section("Tlačítka", "Klepni na řádek a změň aplikaci, ikonu nebo styl.")
-        Prefs.SLOT_KEYS.forEach { content.addView(slotRow(it)) }
+        content.addView(button("Jednotky: ${unitLabel(prefs.unitMode)}") {
+            val modes = listOf(Region.AUTO, "C", "F")
+            AlertDialog.Builder(this).setTitle("Jednotky teploty")
+                .setItems(modes.map(::unitLabel).toTypedArray()) { _, i ->
+                    prefs.unitMode = modes[i]
+                    updateWidgets(); rebuild()
+                    thread { runCatching { WeatherRepo.refresh(this) }; updateWidgets() }
+                }.show()
+        })
+        content.addView(text("„Automaticky“ se řídí zemí, kde telefon používáš (podle SIM karty), ne jazykem telefonu. 12/24hodinový čas se bere z nastavení telefonu.", 13f, MUTED).pad(top = 8))
 
         section("Přidat na plochu",
             "Po přidání na widget jednou klepni – tím zjistí, kde na ploše leží: sklo se zarovná s tapetou a každá dlaždice pak reaguje na dotek zvlášť. Po přesunutí widgetu stačí klepnout na kteroukoli dlaždici.")
@@ -255,6 +286,17 @@ class MainActivity : Activity() {
         content.addView(button("Omezení baterie pro tuto aplikaci") {
             open(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS), appDetails())
         })
+
+        sections.forEach { (title, view) ->
+            jumps.addView(TextView(this).apply {
+                text = JUMP_NAMES[title] ?: title
+                textSize = 13.5f
+                setTextColor(Color.WHITE)
+                background = card()
+                setPadding(14.dp, 9.dp, 14.dp, 9.dp)
+                setOnClickListener { scroll.smoothScrollTo(0, view.top - 8.dp) }
+            }, LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = 8.dp })
+        }
 
         content.addView(text("Ikony: Phosphor · Počasí: Open-Meteo", 12f, MUTED).pad(top = 28))
         scroll.post { scroll.scrollTo(0, scrollY) }
@@ -386,8 +428,8 @@ class MainActivity : Activity() {
                 AlertDialog.Builder(context).setTitle(Prefs.SLOT_NAMES.getValue(key))
                     .setItems(arrayOf("Změnit aplikaci", "Změnit ikonu", "Styl: ${STYLE_NAMES.getValue(slot.style)} → další")) { _, which ->
                         when (which) {
-                            0 -> pickApp(key)
-                            1 -> pickIcon(key)
+                            0 -> pickApp(Prefs.SLOT_NAMES.getValue(key)) { saveSlot(key, prefs.slot(key).copy(action = it)) }
+                            1 -> pickIcon { saveSlot(key, prefs.slot(key).copy(icon = it)) }
                             else -> {
                                 val next = Slot.STYLES[(Slot.STYLES.indexOf(slot.style) + 1) % Slot.STYLES.size]
                                 saveSlot(key, slot.copy(style = next))
@@ -405,20 +447,57 @@ class MainActivity : Activity() {
         rebuild()
     }
 
-    private fun pickApp(key: String) {
+    /** A fixed tile: what a tap on it opens, and for the search bar's buttons also the icon. */
+    private fun tileRow(key: String): View {
+        val name = Prefs.TILE_NAMES.getValue(key)
+        val hasIcon = key in Prefs.ICON_TILES
+        return LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            background = card()
+            setPadding(14.dp, 12.dp, 14.dp, 12.dp)
+            if (hasIcon) addView(ImageView(context).apply {
+                setImageResource(Icons.id(context, Actions.iconFor(prefs, key)))
+                imageTintList = ColorStateList.valueOf(Color.WHITE)
+            }, LinearLayout.LayoutParams(26.dp, 26.dp).apply { rightMargin = 14.dp })
+            addView(LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(text(name, 15f, Color.WHITE))
+                addView(text(Actions.label(context, prefs.action(key)), 13f, MUTED))
+            })
+            setOnClickListener {
+                val setAction = { pickApp(name) { prefs.setAction(key, it); updateWidgets(); rebuild() } }
+                if (!hasIcon) setAction() else AlertDialog.Builder(context).setTitle(name)
+                    .setItems(arrayOf("Změnit, co se otevře", "Změnit ikonu")) { _, which ->
+                        if (which == 0) setAction() else pickIcon { prefs.setIcon(key, it); updateWidgets(); rebuild() }
+                    }.show()
+            }
+            layoutParams = LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = 8.dp }
+        }
+    }
+
+    private fun unitLabel(mode: String) = when (mode) {
+        "C" -> "°C"
+        "F" -> "°F"
+        else -> "Automaticky (teď ${if (Region.fahrenheit(mode, Region.country(this))) "°F" else "°C"})"
+    }
+
+    private fun dateLabel(mode: String): String {
+        val sample = SimpleDateFormat(Region.datePattern(mode, Region.country(this)), Locale.getDefault()).format(Date())
+        return if (mode == Region.AUTO) "Automaticky podle země ($sample)" else sample
+    }
+
+    private fun pickApp(title: String, onPick: (String) -> Unit) {
         val pm = packageManager
         val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val apps = pm.queryIntentActivities(launcher, 0)
             .map { it.loadLabel(pm).toString() to "app:${it.activityInfo.packageName}" }
             .distinctBy { it.second }.sortedBy { it.first.lowercase() }
         val all = Actions.BUILTINS.map { it.value to it.key } + apps
-        AlertDialog.Builder(this).setTitle("Co má tlačítko otevřít")
-            .setItems(all.map { it.first }.toTypedArray()) { _, i ->
-                saveSlot(key, prefs.slot(key).copy(action = all[i].second))
-            }.show()
+        AlertDialog.Builder(this).setTitle("$title – co otevřít")
+            .setItems(all.map { it.first }.toTypedArray()) { _, i -> onPick(all[i].second) }.show()
     }
 
-    private fun pickIcon(key: String) {
+    private fun pickIcon(onPick: (String) -> Unit) {
         val grid = GridView(this).apply {
             numColumns = 6
             setPadding(12.dp, 12.dp, 12.dp, 12.dp)
@@ -437,7 +516,7 @@ class MainActivity : Activity() {
         val dialog = AlertDialog.Builder(this).setTitle("Ikona").setView(grid).create()
         grid.setOnItemClickListener { _, _, position, _ ->
             dialog.dismiss()
-            saveSlot(key, prefs.slot(key).copy(icon = Icons.PICKABLE[position]))
+            onPick(Icons.PICKABLE[position])
         }
         dialog.show()
     }
@@ -465,7 +544,9 @@ class MainActivity : Activity() {
     private fun card() = GradientDrawable().apply { setColor(getColor(R.color.card)); cornerRadius = 14.dp.toFloat() }
 
     private fun section(title: String, note: String?) {
-        content.addView(text(title, 18f, Color.WHITE, bold = true).pad(top = 26, bottom = 6))
+        val heading = text(title, 18f, Color.WHITE, bold = true).pad(top = 26, bottom = 6)
+        sections += title to heading
+        content.addView(heading)
         if (note != null) content.addView(text(note, 13.5f, MUTED).pad(bottom = 10))
     }
 
@@ -520,6 +601,12 @@ class MainActivity : Activity() {
     companion object {
         /** Set when the weather tile opens the settings: ask for the location again. */
         const val EXTRA_ASK_LOCATION = "ask_location"
+
+        /** Short names of the sections for the shortcuts at the top. */
+        val JUMP_NAMES = mapOf(
+            "Co se otevře po klepnutí" to "Klepnutí", "Kulatá tlačítka" to "Tlačítka", "Sklo a tapeta" to "Sklo",
+            "Barva akcentu" to "Barva", "Přidat na plochu" to "Přidat widget", "Spolehlivost na HyperOS" to "HyperOS",
+        )
 
         /** Index of the first preview in [content]: it follows the title and the intro line. */
         private const val FIRST_PREVIEW = 2
