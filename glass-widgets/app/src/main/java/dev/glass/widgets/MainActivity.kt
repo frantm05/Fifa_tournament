@@ -1,5 +1,6 @@
 package dev.glass.widgets
 
+import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
 import android.appwidget.AppWidgetManager
@@ -65,6 +66,43 @@ class MainActivity : Activity() {
         rebuild()
     }
 
+    override fun onResume() {
+        super.onResume()
+        // The first time the weather wants the phone's position, ask for it right away.
+        if (prefs.autoPlace && !Locator.allowed(this) && !prefs.askedLocation) {
+            prefs.askedLocation = true
+            askLocation()
+        }
+        thread {
+            val backdrop = runCatching { Wallpaper.syncWithLiveWallpaper(this) }.getOrDefault(false)
+            ui.post { if (backdrop) { Widgets.updateAll(this); rebuild() } }
+        }
+        locate()
+    }
+
+    private fun askLocation() = requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION), REQ_LOCATION)
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != REQ_LOCATION) return
+        rebuild()
+        locate()
+    }
+
+    /** Reads the phone's position and, if it moved, fetches the weather for the new place. */
+    private fun locate() {
+        if (!prefs.autoPlace || !Locator.allowed(this)) return
+        thread {
+            val hadPlace = prefs.hasPlace
+            val moved = runCatching { Locator.update(this, wait = true) }.getOrDefault(false)
+            if (moved || prefs.weatherAt == 0L) runCatching { WeatherRepo.refresh(this, force = true) }
+            ui.post {
+                Widgets.updateAll(this)
+                if (moved || hadPlace != prefs.hasPlace) rebuild()
+            }
+        }
+    }
+
     // ---------------------------------------------------------------- screen
 
     private fun rebuild() {
@@ -77,28 +115,50 @@ class MainActivity : Activity() {
 
         Kind.values().forEachIndexed { i, kind -> content.addView(preview(kind, i)) }
 
-        section("Sklo a tapeta",
-            "Widget nevidí, co je pod ním. Vyber proto obrázek své tapety – nebo ještě lépe screenshot prázdné plochy (sedí pak na pixel). Z něj se vyrobí rozmazané sklo.")
-        row(
-            button("Vybrat obrázek") { pick(REQ_WALLPAPER) },
-            button("Odebrat", enabled = Wallpaper.exists(this)) {
-                Wallpaper.clear(this); applyChanges(); rebuild()
-            },
-        )
-        if (Wallpaper.exists(this)) {
-            content.addView(button("Nastavit tento obrázek i jako tapetu") {
+        val live = Wallpaper.livePackage(this)
+        val fromLive = Wallpaper.fromLive(this)
+        val known = Wallpaper.installedKnown(this)
+        section("Sklo a tapeta", when {
+            fromLive -> "Živá tapeta rozpoznána ✓ Sklo se bere přímo z jejího obrazu, nic se nevybírá. Pohyb tapety pod sklem lehce prosvítá."
+            known.isNotEmpty() -> "Máš nainstalovanou živou tapetu, kterou aplikace zná. Sklo jde brát přímo z jejího obrazu – tlačítkem níže."
+            live != null -> "Máš živou tapetu, do které aplikace nevidí. Vyber screenshot prázdné plochy, ať má sklo z čeho být; bez něj je sklo čiré."
+            else -> "Widget nevidí, co je pod ním. Vyber obrázek své tapety – nebo ještě lépe screenshot prázdné plochy (sedí pak na pixel). Z něj se vyrobí rozmazané sklo."
+        })
+        if (!fromLive) known.forEach { pkg ->
+            content.addView(button("Brát sklo ze živé tapety (${Actions.label(this, "app:$pkg")})") {
                 thread {
-                    val ok = runCatching { Wallpaper.applyAsSystemWallpaper(this) }.getOrDefault(false)
-                    ui.post { toast(if (ok) "Tapeta nastavena" else "Tapetu se nepodařilo nastavit") }
+                    val ok = Wallpaper.useLiveWallpaper(this, pkg)
+                    ui.post {
+                        if (!ok) toast("Obraz tapety se nepodařilo načíst")
+                        Widgets.updateAll(this); rebuild()
+                    }
                 }
             })
         }
-        content.addView(button("Vyzkoušet na ukázkové tapetě") {
-            thread {
-                Wallpaper.store(this, Wallpaper.sample(this))
-                ui.post { Widgets.updateAll(this); rebuild() }
+        row(
+            button(if (fromLive) "Vybrat vlastní obrázek" else "Vybrat obrázek") { pick(REQ_WALLPAPER) },
+            button("Odebrat", enabled = Wallpaper.exists(this) && !fromLive) {
+                Wallpaper.clear(this); applyChanges(); rebuild()
+            },
+        )
+        if (live == null) {
+            if (Wallpaper.exists(this)) {
+                content.addView(button("Nastavit tento obrázek i jako tapetu") {
+                    thread {
+                        val ok = runCatching { Wallpaper.applyAsSystemWallpaper(this) }.getOrDefault(false)
+                        ui.post { toast(if (ok) "Tapeta nastavena" else "Tapetu se nepodařilo nastavit") }
+                    }
+                })
             }
-        })
+            content.addView(button("Vyzkoušet na ukázkové tapetě") {
+                thread {
+                    Wallpaper.store(this, Wallpaper.sample(this))
+                    prefs.backdrop = "picked"
+                    ui.post { Widgets.updateAll(this); rebuild() }
+                }
+            })
+        }
+        slider("Průhlednost skla (kolik tapety prosvítá)", prefs.clarity, 0, 100) { prefs.clarity = it; applyChanges() }
         slider("Rozmazání", prefs.blur, 0, 100) { prefs.blur = it; thread { Wallpaper.buildFrost(this); ui.post { applyChanges() } } }
         slider("Tón skla (tmavší ↔ mléčnější)", prefs.tone + 100, 0, 200) { prefs.tone = it - 100; applyChanges() }
 
@@ -130,19 +190,46 @@ class MainActivity : Activity() {
         field("Jméno", prefs.name) { prefs.name = it }
         content.addView(button("Vybrat profilovou fotku") { pick(REQ_AVATAR) })
 
-        section("Počasí", if (prefs.hasPlace) "Místo: ${prefs.city}" else "Zatím není vybrané místo.")
-        val city = EditText(this).apply {
-            hint = "Město, např. Praha"
-            setSingleLine()
-            setTextColor(Color.WHITE); setHintTextColor(MUTED)
+        section("Počasí", when {
+            !prefs.autoPlace && prefs.hasPlace -> "Místo: ${prefs.city}"
+            !prefs.autoPlace -> "Zatím není vybrané místo."
+            !Locator.allowed(this) -> "Počasí se řídí polohou telefonu, jen k ní aplikace ještě nemá přístup."
+            prefs.hasPlace -> "Podle polohy telefonu (%.2f, %.2f). Stačí přibližná poloha; ven se posílá zaokrouhlená asi na kilometr, a jen službě s počasím.".format(prefs.lat, prefs.lon)
+            else -> "Podle polohy telefonu – čekám na první zjištění polohy. Je zapnutá poloha v telefonu?"
+        })
+        content.addView(Switch(this).apply {
+            text = "Brát místo z polohy telefonu"
+            setTextColor(Color.WHITE)
+            isChecked = prefs.autoPlace
+            setOnCheckedChangeListener { _, on ->
+                prefs.autoPlace = on
+                if (on && !Locator.allowed(context)) askLocation() else { locate(); rebuild() }
+            }
+        })
+        if (prefs.autoPlace) {
+            if (!Locator.allowed(this)) {
+                content.addView(button("Povolit polohu") { askLocation() })
+            } else if (!Locator.allowedInBackground(this)) {
+                content.addView(text("Poloha se teď obnovuje, když otevřeš tuto aplikaci nebo klepneš na widget. Aby se počasí přepnulo samo i cestou, povol polohu „Vždy“.", 13.5f, MUTED).pad(top = 6, bottom = 4))
+                content.addView(button("Povolit polohu vždy") {
+                    requestPermissions(arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION), REQ_LOCATION)
+                })
+            }
+        } else {
+            val city = EditText(this).apply {
+                hint = "Město, např. Praha"
+                setSingleLine()
+                setTextColor(Color.WHITE); setHintTextColor(MUTED)
+            }
+            row(city, button("Hledat") { searchCity(city.text.toString().trim()) }, weights = floatArrayOf(1f, 0f))
         }
-        row(city, button("Hledat") { searchCity(city.text.toString().trim()) }, weights = floatArrayOf(1f, 0f))
+        content.addView(text("Jednotky teploty, pořadí data a 12/24hodinový čas se berou z nastavení telefonu.", 13f, MUTED).pad(top = 8))
 
         section("Tlačítka", "Klepni na řádek a změň aplikaci, ikonu nebo styl.")
         Prefs.SLOT_KEYS.forEach { content.addView(slotRow(it)) }
 
         section("Přidat na plochu",
-            "Po přidání na widget jednou klepni – tím se sklo zarovná s tapetou. Po přesunutí widgetu stačí klepnout na kteroukoli dlaždici.")
+            "Po přidání na widget jednou klepni – tím zjistí, kde na ploše leží: sklo se zarovná s tapetou a každá dlaždice pak reaguje na dotek zvlášť. Po přesunutí widgetu stačí klepnout na kteroukoli dlaždici.")
         val mgr = AppWidgetManager.getInstance(this)
         listOf(Kind.CLOCK to "Hodiny, datum, počasí", Kind.INFO to "Síť, baterie, profil", Kind.DOCK to "Dock a hledání").forEach { (kind, label) ->
             content.addView(button("＋ $label") {
@@ -166,7 +253,7 @@ class MainActivity : Activity() {
             open(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS), appDetails())
         })
 
-        content.addView(text("Ikony: Remix Icon · Počasí: Open-Meteo", 12f, MUTED).pad(top = 28))
+        content.addView(text("Ikony: Phosphor · Počasí: Open-Meteo", 12f, MUTED).pad(top = 28))
         scroll.post { scroll.scrollTo(0, scrollY) }
     }
 
@@ -244,6 +331,7 @@ class MainActivity : Activity() {
                         .setTitle("Vyber místo")
                         .setItems(places.map { "${it.name} – ${it.detail}" }.toTypedArray()) { _, i ->
                             val p = places[i]
+                            prefs.autoPlace = false
                             prefs.city = p.name; prefs.lat = p.lat; prefs.lon = p.lon; prefs.weatherAt = 0
                             thread {
                                 runCatching { WeatherRepo.refresh(this, force = true) }
@@ -410,6 +498,7 @@ class MainActivity : Activity() {
         private const val FIRST_PREVIEW = 2
         private const val REQ_WALLPAPER = 1
         private const val REQ_AVATAR = 2
+        private const val REQ_LOCATION = 3
         private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
         private const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
         private const val MUTED = 0xFFA0A0A8.toInt()

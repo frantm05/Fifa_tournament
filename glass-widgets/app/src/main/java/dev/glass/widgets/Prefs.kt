@@ -40,10 +40,23 @@ class Prefs(ctx: Context) {
         get() = sp.getInt("blur", 55)
         set(v) = sp.edit().putInt("blur", v).apply()
 
+    /** 0..100, how much of the live wallpaper shows through the frosted glass. */
+    var clarity: Int
+        get() = sp.getInt("clarity", 30)
+        set(v) = sp.edit().putInt("clarity", v).apply()
+
     /** -100..100: below zero darkens the glass, above zero makes it milkier. */
     var tone: Int
-        get() = sp.getInt("tone", 28)
-        set(v) = sp.edit().putInt("tone", v).apply()
+        get() = sp.getInt("tone2", 6)
+        set(v) = sp.edit().putInt("tone2", v).apply()
+
+    /**
+     * Where the stored backdrop came from: "" for none, "picked" for a picture the user chose,
+     * or "live:<package>:<version>" when it was taken from the active live wallpaper.
+     */
+    var backdrop: String
+        get() = sp.getString("backdrop", "")!!
+        set(v) = sp.edit().putString("backdrop", v).apply()
 
     /**
      * false: dot-matrix digits painted by this app every minute (the original look).
@@ -52,6 +65,18 @@ class Prefs(ctx: Context) {
     var systemClock: Boolean
         get() = sp.getBoolean("systemClock", false)
         set(v) = sp.edit().putBoolean("systemClock", v).apply()
+
+    /** true: the weather follows the phone's location; false: the city chosen in the app. */
+    var autoPlace: Boolean
+        get() = sp.getBoolean("autoPlace", true)
+        set(v) = sp.edit().putBoolean("autoPlace", v).apply()
+    /** The settings screen asks for the location permission by itself only once. */
+    var askedLocation: Boolean
+        get() = sp.getBoolean("askedLocation", false)
+        set(v) = sp.edit().putBoolean("askedLocation", v).apply()
+    var placeAt: Long
+        get() = sp.getLong("placeAt", 0)
+        set(v) = sp.edit().putLong("placeAt", v).apply()
 
     var city: String
         get() = sp.getString("city", "")!!
@@ -67,6 +92,10 @@ class Prefs(ctx: Context) {
     var temp: Float
         get() = sp.getFloat("temp", Float.NaN)
         set(v) = sp.edit().putFloat("temp", v).apply()
+    /** "C" or "F": the unit the stored temperature is in. */
+    var tempUnit: String
+        get() = sp.getString("tempUnit", "C")!!
+        set(v) = sp.edit().putString("tempUnit", v).apply()
     var weatherCode: Int
         get() = sp.getInt("wcode", -1)
         set(v) = sp.edit().putInt("wcode", v).apply()

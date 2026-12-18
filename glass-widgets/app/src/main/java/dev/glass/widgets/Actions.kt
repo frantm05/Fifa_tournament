@@ -37,6 +37,20 @@ object Actions {
         else -> "builtin:settings"
     }
 
+    /** What a screen reader says for the piece [key]. */
+    fun describe(ctx: Context, prefs: Prefs, key: String): String = when (key) {
+        "clock" -> "Hodiny, otevře budíky"
+        "date" -> "Datum, otevře kalendář"
+        "weather" -> "Počasí"
+        "network" -> "Síť"
+        "battery" -> "Baterie"
+        "profile" -> "Nastavení Glass Widgets"
+        "search" -> "Hledání Google"
+        "mic" -> "Hlasové hledání"
+        "lens" -> "Google Lens"
+        else -> label(ctx, forKey(prefs, key))
+    }
+
     fun label(ctx: Context, action: String): String {
         BUILTINS[action]?.let { return it }
         val pkg = action.removePrefix("app:")

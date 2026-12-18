@@ -16,6 +16,7 @@ import kotlin.concurrent.thread
 class RefreshJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         thread {
+            runCatching { Wallpaper.syncWithLiveWallpaper(this) }
             try {
                 WeatherRepo.refresh(this, force = params.jobId == NOW_ID)
             } catch (e: Exception) {

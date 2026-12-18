@@ -65,10 +65,12 @@ class LayoutTest {
         assertTrue(l.micIcon.right <= l.lensIcon.x)
     }
 
-    @Test fun everyTargetIsInsideTheWidget() = sizes.forEach { (w, h) ->
-        val bounds = Box(0f, 0f, w, h)
-        (ClockLayout(w, h, dp).targets + InfoLayout(w, h, dp).targets + DockLayout(w, h, dp).targets)
-            .forEach { assertInside(bounds, it.box, it.key) }
+    @Test fun searchButtonsSitInsideThePillAndApart() = sizes.forEach { (w, h) ->
+        val l = DockLayout(w, h, dp)
+        assertInside(l.searchPill, l.micButton, "mic")
+        assertInside(l.searchPill, l.lensButton, "lens")
+        assertTrue(!overlap(l.micButton, l.lensButton))
+        assertTrue(l.googleIcon.right <= l.micButton.x)
     }
 
     @Test fun centerCropKeepsAspectAndCentres() {

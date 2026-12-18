@@ -5,7 +5,6 @@ import android.appwidget.AppWidgetManager
 import android.os.Bundle
 import android.widget.Toast
 import kotlin.math.abs
-import kotlin.math.roundToInt
 
 /**
  * Every widget tap lands here first, invisibly.
@@ -33,6 +32,9 @@ class TapActivity : Activity() {
         val prefs = Prefs(this)
         val mgr = AppWidgetManager.getInstance(this)
         val cal = prefs.cal(id)
+        // For this moment the app is in front, which is when Android hands over the position
+        // even without the "all the time" permission.
+        if (runCatching { Locator.update(this, wait = false) }.getOrDefault(false)) RefreshJob.now(this)
 
         if (key == "root") {
             // The whole widget was tapped: its bounds are the exact placement.
@@ -43,15 +45,15 @@ class TapActivity : Activity() {
                 prefs.setCal(id, fresh)
                 Widgets.update(this, mgr, id, kind)
             }
-            if (cal == null) Toast.makeText(applicationContext, "Sklo zarovnáno ✓", Toast.LENGTH_SHORT).show()
+            if (cal == null) Toast.makeText(applicationContext, "Zarovnáno ✓ Teď reaguje každá dlaždice zvlášť.", Toast.LENGTH_SHORT).show()
             return
         }
 
         // A tile was tapped. If it is not where we expect, the widget was moved: follow it.
         if (src != null && cal != null) {
-            WidgetRenderer.targetBox(this, kind, cal, key)?.let { box ->
-                val x = src.left - box.x.roundToInt()
-                val y = src.top - box.y.roundToInt()
+            WidgetRenderer.pieceBounds(this, kind, cal, key)?.let { piece ->
+                val x = src.left - piece.left
+                val y = src.top - piece.top
                 if (abs(x - cal.x) > 2 || abs(y - cal.y) > 2) {
                     prefs.setCal(id, cal.copy(x = x, y = y))
                     Widgets.update(this, mgr, id, kind)

@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Point
+import android.graphics.Rect
 import android.net.Uri
 import android.os.BatteryManager
 import android.content.IntentFilter
@@ -19,18 +20,35 @@ import dev.glass.widgets.core.ClockLayout
 import dev.glass.widgets.core.DockLayout
 import dev.glass.widgets.core.InfoLayout
 import dev.glass.widgets.core.Shape
-import dev.glass.widgets.core.Target
 import dev.glass.widgets.core.WeatherCodes
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.roundToInt
 
 enum class Kind { CLOCK, INFO, DOCK }
 
-/** Builds the RemoteViews for a widget: a painted bitmap plus tap targets with ripples. */
+/**
+ * One tappable part of a widget. Each piece becomes its own view, so a press scales and
+ * lights up just that piece. [shadow] is what it casts on the wallpaper; it goes on the
+ * layer under all pieces and stays put while the piece is pressed.
+ */
+class Piece(
+    val key: String, val box: Box, val shape: Shape,
+    val shadow: (Painter.() -> Unit)? = null,
+    val draw: Painter.() -> Unit,
+) {
+    /** The whole pixels the piece touches: the bounds of its view inside the widget. */
+    val bounds: Rect get() = Rect(floor(box.x).toInt(), floor(box.y).toInt(), ceil(box.right).toInt(), ceil(box.bottom).toInt())
+}
+
+/** Builds the RemoteViews for a widget: painted pieces that react to touch one by one. */
 object WidgetRenderer {
-    private val TARGET_IDS = intArrayOf(R.id.t0, R.id.t1, R.id.t2, R.id.t3, R.id.t4, R.id.t5, R.id.t6, R.id.t7)
+    /** The frame of each piece (it takes the tap) and the picture inside it (it shows the press). */
+    val FRAME_IDS = intArrayOf(R.id.e0, R.id.e1, R.id.e2, R.id.e3, R.id.e4, R.id.e5, R.id.e6)
+    val PICTURE_IDS = intArrayOf(R.id.i0, R.id.i1, R.id.i2, R.id.i3, R.id.i4, R.id.i5, R.id.i6)
     private const val PX = TypedValue.COMPLEX_UNIT_PX
 
     /** Launcher-reported size of widget [id] in portrait, in dp. */
@@ -41,8 +59,8 @@ object WidgetRenderer {
 
     /**
      * @param cal exact on-screen placement if known. Until a widget is tapped once it is
-     *   null: the size is then the launcher's estimate, the glass is not frosted, and the
-     *   whole widget is a single "tap to align" target.
+     *   null: the size is then only the launcher's estimate, so the widget is one stretched
+     *   picture and one "tap to align" target. Once placed, every piece is a view of its own.
      * @param interactive false for the in-app previews, which must not react to taps.
      */
     fun build(
@@ -52,62 +70,53 @@ object WidgetRenderer {
         val w = (cal?.w ?: estimate.x).coerceAtLeast(64)
         val h = (cal?.h ?: estimate.y).coerceAtLeast(64)
         val prefs = Prefs(ctx)
-        val painter = Painter(ctx, prefs, w, h, cal?.let { Point(it.x, it.y) })
-        val dp = painter.dp
-        val rv = RemoteViews(ctx.packageName, R.layout.widget)
+        val painter = Painter(ctx, prefs, cal?.let { Point(it.x, it.y) })
+        val pieces = pieces(ctx, kind, prefs, w, h, now)
 
-        val targets: List<Target> = when (kind) {
-            Kind.CLOCK -> ClockLayout(w.toFloat(), h.toFloat(), dp).also {
-                paintClock(ctx, prefs, painter, it, now)
-                if (prefs.systemClock) placeSystemClocks(rv, it)
-            }.targets
-            Kind.INFO -> InfoLayout(w.toFloat(), h.toFloat(), dp).also { paintInfo(ctx, prefs, painter, it) }.targets
-            Kind.DOCK -> DockLayout(w.toFloat(), h.toFloat(), dp).also { paintDock(prefs, painter, it) }.targets
+        if (cal == null) {
+            val rv = RemoteViews(ctx.packageName, R.layout.widget)
+            rv.setImageViewBitmap(R.id.bg, painter.layer(0, 0, w, h) {
+                pieces.forEach { it.shadow?.invoke(painter) }
+                pieces.forEach { it.draw(painter) }
+                if (interactive) painter.hint("TAP TO ALIGN GLASS", w / 2f, h - 15f * painter.dp, 9f * painter.dp)
+            })
+            if (kind == Kind.CLOCK && prefs.systemClock) placeSystemClocks(rv, ClockLayout(w.toFloat(), h.toFloat(), painter.dp))
+            if (interactive) rv.setOnClickPendingIntent(R.id.root, tap(ctx, id, "root"))
+            return rv
         }
-        if (cal == null && interactive) {
-            painter.hint("TAP TO ALIGN GLASS", w / 2f, h - 15f * dp, 9f * dp)
-        }
-        rv.setImageViewBitmap(R.id.bg, painter.bitmap)
 
-        if (interactive) {
-            rv.setOnClickPendingIntent(R.id.root, tap(ctx, id, "root"))
-            TARGET_IDS.forEachIndexed { i, viewId ->
-                val t = targets.getOrNull(i)
-                if (cal == null || t == null) {
-                    rv.setViewVisibility(viewId, View.GONE)
-                } else {
-                    place(rv, viewId, t.box)
-                    rv.setInt(viewId, "setBackgroundResource", when (t.shape) {
-                        Shape.ROUND -> R.drawable.ripple_round
-                        Shape.PILL -> R.drawable.ripple_pill
-                        Shape.CIRCLE -> R.drawable.ripple_circle
-                    })
-                    rv.setOnClickPendingIntent(viewId, tap(ctx, id, t.key))
-                    rv.setViewVisibility(viewId, View.VISIBLE)
-                }
-            }
+        val rv = RemoteViews(ctx.packageName, when (kind) {
+            Kind.CLOCK -> R.layout.widget_clock
+            Kind.INFO -> R.layout.widget_info
+            Kind.DOCK -> R.layout.widget_dock
+        })
+        rv.setImageViewBitmap(R.id.bg, painter.layer(0, 0, w, h) { pieces.forEach { it.shadow?.invoke(painter) } })
+        pieces.forEachIndexed { i, piece ->
+            val viewId = FRAME_IDS[i]
+            val b = piece.bounds
+            rv.setImageViewBitmap(PICTURE_IDS[i], painter.layer(b.left, b.top, b.width(), b.height()) { piece.draw(painter) })
+            place(rv, viewId, b.left, b.top, b.width(), b.height())
+            rv.setContentDescription(viewId, Actions.describe(ctx, prefs, piece.key))
+            if (interactive) rv.setOnClickPendingIntent(viewId, tap(ctx, id, piece.key))
+            rv.setViewVisibility(viewId, View.VISIBLE)
         }
+        if (kind == Kind.CLOCK && prefs.systemClock) placeSystemClocks(rv, ClockLayout(w.toFloat(), h.toFloat(), painter.dp))
         return rv
     }
 
-    /** The tile a tap key belongs to, for checking that the widget has not been moved. */
-    fun targetBox(ctx: Context, kind: Kind, cal: Cal, key: String): Box? {
-        val dp = ctx.resources.displayMetrics.density
-        val w = cal.w.toFloat(); val h = cal.h.toFloat()
-        val targets = when (kind) {
-            Kind.CLOCK -> ClockLayout(w, h, dp).targets
-            Kind.INFO -> InfoLayout(w, h, dp).targets
-            Kind.DOCK -> DockLayout(w, h, dp).targets
-        }
-        return targets.firstOrNull { it.key == key }?.box
+    /** Where the view of piece [key] sits inside the widget, for checking that the widget has not been moved. */
+    fun pieceBounds(ctx: Context, kind: Kind, cal: Cal, key: String): Rect? =
+        pieces(ctx, kind, Prefs(ctx), cal.w, cal.h, Date()).firstOrNull { it.key == key }?.bounds
+
+    private fun place(rv: RemoteViews, viewId: Int, x: Int, y: Int, w: Int, h: Int) {
+        rv.setViewLayoutMargin(viewId, RemoteViews.MARGIN_LEFT, x.toFloat(), PX)
+        rv.setViewLayoutMargin(viewId, RemoteViews.MARGIN_TOP, y.toFloat(), PX)
+        rv.setViewLayoutWidth(viewId, w.toFloat(), PX)
+        rv.setViewLayoutHeight(viewId, h.toFloat(), PX)
     }
 
-    private fun place(rv: RemoteViews, viewId: Int, box: Box) {
-        rv.setViewLayoutMargin(viewId, RemoteViews.MARGIN_LEFT, box.x.roundToInt().toFloat(), PX)
-        rv.setViewLayoutMargin(viewId, RemoteViews.MARGIN_TOP, box.y.roundToInt().toFloat(), PX)
-        rv.setViewLayoutWidth(viewId, box.w.roundToInt().toFloat(), PX)
-        rv.setViewLayoutHeight(viewId, box.h.roundToInt().toFloat(), PX)
-    }
+    private fun place(rv: RemoteViews, viewId: Int, box: Box) =
+        place(rv, viewId, box.x.roundToInt(), box.y.roundToInt(), box.w.roundToInt(), box.h.roundToInt())
 
     private fun tap(ctx: Context, id: Int, key: String): PendingIntent {
         val intent = Intent(ctx, TapActivity::class.java)
@@ -131,71 +140,107 @@ object WidgetRenderer {
         rv.setViewVisibility(R.id.date, View.VISIBLE)
     }
 
-    private fun paintClock(ctx: Context, prefs: Prefs, p: Painter, l: ClockLayout, now: Date) {
-        p.glass(l.clockTile, Shape.ROUND, l.radius)
-        p.glass(l.datePill, Shape.PILL)
-        if (!prefs.systemClock) {
-            val hours = if (DateFormat.is24HourFormat(ctx)) "HH" else "hh"
-            fun fmt(pattern: String) = SimpleDateFormat(pattern, Locale.getDefault()).format(now)
-            p.clock(l.clockTile, l.clockEm, l.clockRowGap, fmt(hours), fmt("mm"))
-            p.label(l.dateText, l.labelEm, fmt("EEE") to 1f, fmt("dd/MM/yy") to 1f)
+    /** The pieces of a [w]x[h] widget, bottom to top, in the order of the views in its layout. */
+    fun pieces(ctx: Context, kind: Kind, prefs: Prefs, w: Int, h: Int, now: Date): List<Piece> {
+        val dp = ctx.resources.displayMetrics.density
+        return when (kind) {
+            Kind.CLOCK -> clockPieces(ctx, prefs, ClockLayout(w.toFloat(), h.toFloat(), dp), now)
+            Kind.INFO -> infoPieces(ctx, prefs, InfoLayout(w.toFloat(), h.toFloat(), dp))
+            Kind.DOCK -> dockPieces(prefs, DockLayout(w.toFloat(), h.toFloat(), dp))
         }
-        p.disc(l.dateCircle, Slot.ACCENT)
-        p.icon("calendar_2_fill", l.dateCircle.cx, l.dateCircle.cy, l.pillH * 0.27f)
+    }
 
-        p.glass(l.weatherPill, Shape.PILL)
-        p.disc(l.weatherCircle, Slot.WHITE)
-        val ink = p.inkOn(Slot.WHITE)
-        val iconSize = l.pillH * 0.42f
-        when {
-            !prefs.hasPlace -> {
-                p.icon("map_pin_fill", l.weatherCircle.cx, l.weatherCircle.cy, iconSize, ink)
-                p.label(l.weatherText, l.labelEm, "SET" to 1f, "CITY" to 1f)
-            }
-            prefs.weatherCode < 0 || prefs.temp.isNaN() -> {
-                p.icon("cloudy_2_fill", l.weatherCircle.cx, l.weatherCircle.cy, iconSize, ink)
-                p.label(l.weatherText, l.labelEm, "WEATHER" to 1f, "--°C" to 1f)
-            }
-            else -> {
-                val look = WeatherCodes.look(prefs.weatherCode, prefs.isDay)
-                p.icon(look.icon, l.weatherCircle.cx, l.weatherCircle.cy, iconSize, ink)
-                p.label(l.weatherText, l.labelEm, look.label to 1f, "${prefs.temp.roundToInt()}°C" to 1f)
+    private fun clockPieces(ctx: Context, prefs: Prefs, l: ClockLayout, now: Date): List<Piece> {
+        val locale = Locale.getDefault()
+        fun fmt(pattern: String) = SimpleDateFormat(pattern, locale).format(now)
+        return listOf(
+            Piece("clock", l.clockTile, Shape.ROUND, { castShadow(l.clockTile, Shape.ROUND, l.radius) }) {
+                glass(l.clockTile, Shape.ROUND, l.radius)
+                if (!prefs.systemClock) {
+                    clock(l.clockTile, l.clockEm, l.clockRowGap, fmt(if (DateFormat.is24HourFormat(ctx)) "HH" else "hh"), fmt("mm"))
+                }
+            },
+            Piece("date", l.datePill, Shape.PILL, { castShadow(l.datePill, Shape.PILL) }) {
+                glass(l.datePill, Shape.PILL)
+                if (!prefs.systemClock) {
+                    // Day, month and year in the order the phone's region uses.
+                    label(l.dateText, l.labelEm, fmt("EEE") to 1f, fmt(DateFormat.getBestDateTimePattern(locale, "ddMMyy")) to 1f)
+                }
+                disc(l.dateCircle, Slot.ACCENT)
+                icon("calendar_2_fill", l.dateCircle.cx, l.dateCircle.cy, l.pillH * 0.34f)
+            },
+            Piece("weather", l.weatherPill, Shape.PILL, { castShadow(l.weatherPill, Shape.PILL) }) {
+                glass(l.weatherPill, Shape.PILL)
+                disc(l.weatherCircle, Slot.WHITE)
+                val ink = inkOn(Slot.WHITE)
+                val size = l.pillH * 0.40f
+                val cx = l.weatherCircle.cx; val cy = l.weatherCircle.cy
+                when {
+                    !prefs.hasPlace -> {
+                        icon("map_pin_fill", cx, cy, size, ink)
+                        if (prefs.autoPlace) label(l.weatherText, l.labelEm, "ALLOW" to 1f, "LOCATION" to 1f)
+                        else label(l.weatherText, l.labelEm, "SET" to 1f, "CITY" to 1f)
+                    }
+                    prefs.weatherCode < 0 || prefs.temp.isNaN() -> {
+                        icon("cloudy_2_fill", cx, cy, size, ink)
+                        label(l.weatherText, l.labelEm, "WEATHER" to 1f, "--°" to 1f)
+                    }
+                    else -> {
+                        val look = WeatherCodes.look(prefs.weatherCode, prefs.isDay)
+                        icon(look.icon, cx, cy, size, ink)
+                        label(l.weatherText, l.labelEm, look.label to 1f, "${prefs.temp.roundToInt()}°${prefs.tempUnit}" to 1f)
+                    }
+                }
+            },
+        )
+    }
+
+    private fun infoPieces(ctx: Context, prefs: Prefs, l: InfoLayout): List<Piece> {
+        val socials = listOf("social1" to l.social1, "social2" to l.social2)
+        return listOf(
+            Piece("network", l.netPill, Shape.PILL, { castShadow(l.netPill, Shape.PILL) }) {
+                glass(l.netPill, Shape.PILL)
+                disc(l.netCircle, "dim")
+                icon("sim_card_2_fill", l.netCircle.cx, l.netCircle.cy, l.pillH * 0.34f)
+                label(l.netText, l.labelEm, "NETW." to 1f, carrier(ctx) to 1f)
+            },
+            Piece("battery", l.batteryPill, Shape.PILL, { castShadow(l.batteryPill, Shape.PILL) }) {
+                glass(l.batteryPill, Shape.PILL)
+                val level = batteryLevel(ctx)
+                battery(l.batteryRing, level)
+                label(l.batteryText, l.labelEm, "BATTERY" to 1f, "$level%" to 1f)
+            },
+            Piece("profile", l.profileTile, Shape.ROUND, { castShadow(l.profileTile, Shape.ROUND, l.radius) }) {
+                glass(l.profileTile, Shape.ROUND, l.radius)
+                avatar(l.avatar)
+                label(l.greetingText, l.labelEm, prefs.greeting to 1f, prefs.name to 1.17f)
+                // The round buttons are views of their own; what they cast on this tile belongs to the tile.
+                for ((key, box) in socials) if (prefs.slot(key).style != Slot.GLASS) discShadow(box)
+            },
+        ) + socials.map { (key, box) ->
+            Piece(key, box, Shape.CIRCLE) {
+                val slot = prefs.slot(key)
+                disc(box, slot.style, onTile = false)
+                icon(slot.icon, box.cx, box.cy, box.w * 0.42f, inkOn(slot.style))
             }
         }
     }
 
-    private fun paintInfo(ctx: Context, prefs: Prefs, p: Painter, l: InfoLayout) {
-        p.glass(l.netPill, Shape.PILL)
-        p.disc(l.netCircle, "dim")
-        p.icon("sim_card_2_fill", l.netCircle.cx, l.netCircle.cy, l.pillH * 0.28f)
-        p.label(l.netText, l.labelEm, "NETW." to 1f, carrier(ctx) to 1f)
-
-        p.glass(l.batteryPill, Shape.PILL)
-        val level = batteryLevel(ctx)
-        p.battery(l.batteryRing, level)
-        p.label(l.batteryText, l.labelEm, "BATTERY" to 1f, "$level%" to 1f)
-
-        p.glass(l.profileTile, Shape.ROUND, l.radius)
-        p.avatar(l.avatar)
-        p.label(l.greetingText, l.labelEm, prefs.greeting to 1f, prefs.name to 1.17f)
-        for ((key, box) in listOf("social1" to l.social1, "social2" to l.social2)) {
-            val slot = prefs.slot(key)
-            p.disc(box, slot.style)
-            p.icon(slot.icon, box.cx, box.cy, box.w * 0.34f, p.inkOn(slot.style))
-        }
-    }
-
-    private fun paintDock(prefs: Prefs, p: Painter, l: DockLayout) {
-        l.buttons.forEachIndexed { i, box ->
-            val slot = prefs.slot("dock${i + 1}")
-            p.disc(box, slot.style)
-            p.icon(slot.icon, box.cx, box.cy, box.w * 0.29f, p.inkOn(slot.style))
-        }
-        p.glass(l.searchPill, Shape.PILL)
-        p.icon("google_fill", l.googleIcon.cx, l.googleIcon.cy, l.iconSize)
-        p.icon("mic_fill", l.micIcon.cx, l.micIcon.cy, l.iconSize)
-        p.icon("camera_lens_fill", l.lensIcon.cx, l.lensIcon.cy, l.iconSize)
-    }
+    private fun dockPieces(prefs: Prefs, l: DockLayout): List<Piece> =
+        l.buttons.mapIndexed { i, box ->
+            Piece("dock${i + 1}", box, Shape.CIRCLE, { castShadow(box, Shape.CIRCLE) }) {
+                val slot = prefs.slot("dock${i + 1}")
+                disc(box, slot.style, onTile = false)
+                icon(slot.icon, box.cx, box.cy, box.w * 0.36f, inkOn(slot.style))
+            }
+        } + listOf(
+            Piece("search", l.searchPill, Shape.PILL, { castShadow(l.searchPill, Shape.PILL) }) {
+                glass(l.searchPill, Shape.PILL)
+                icon("google_fill", l.googleIcon.cx, l.googleIcon.cy, l.iconSize * 1.12f)
+            },
+            Piece("mic", l.micButton, Shape.CIRCLE) { icon("mic_fill", l.micIcon.cx, l.micIcon.cy, l.iconSize * 1.12f) },
+            Piece("lens", l.lensButton, Shape.CIRCLE) { icon("camera_lens_fill", l.lensIcon.cx, l.lensIcon.cy, l.iconSize * 1.12f) },
+        )
 
     fun carrier(ctx: Context): String {
         val tm = ctx.getSystemService(TelephonyManager::class.java)

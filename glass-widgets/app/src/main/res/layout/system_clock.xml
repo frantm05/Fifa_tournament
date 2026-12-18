@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The optional "system clock" mode: the launcher draws these TextClocks, so they tick even
+  when this app is not running, but a launcher cannot load an app's custom font into them.
+  In the default mode they stay hidden and the dot-matrix time is painted into the tiles.
+  They are not clickable, so a touch falls through to the tile underneath.
+-->
+<merge xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <LinearLayout
+        android:id="@+id/clock_box"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <TextClock
+            android:id="@+id/clock_h"
+            style="@style/SystemClock"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:format12Hour="hh"
+            android:format24Hour="HH" />
+
+        <TextClock
+            android:id="@+id/clock_m"
+            style="@style/SystemClock"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:format12Hour="mm"
+            android:format24Hour="mm" />
+    </LinearLayout>
+
+    <TextClock
+        android:id="@+id/date"
+        style="@style/SystemClock"
+        android:fontFamily="sans-serif-medium"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:format12Hour="EEE\ndd/MM/yy"
+        android:format24Hour="EEE\ndd/MM/yy"
+        android:gravity="center_vertical|start"
+        android:lineSpacingMultiplier="1.15"
+        android:textAllCaps="true"
+        android:visibility="gone" />
+</merge>

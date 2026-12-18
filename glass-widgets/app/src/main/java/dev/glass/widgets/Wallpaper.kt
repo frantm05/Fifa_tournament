@@ -27,13 +27,25 @@ import kotlin.math.roundToInt
 /**
  * Keeps the picture the glass is made from.
  *
- * A widget cannot see what the launcher draws behind it, so the user hands the app the
- * wallpaper (or a screenshot of an empty home screen). It is stored at screen size in
- * `wall.jpg`, and a small pre-blurred copy in `frost.png` is what the tiles sample.
+ * A widget cannot see what the launcher draws behind it. For a live wallpaper this app knows
+ * (see [KNOWN_LIVE]) it takes the home-screen picture straight from that wallpaper's own
+ * files; otherwise the user hands the app the wallpaper or a screenshot of an empty home
+ * screen. The picture is stored at screen size in `wall.jpg`, and a small pre-blurred copy
+ * in `frost.png` is what the tiles sample.
  */
 object Wallpaper {
     /** The frost image is this many times smaller than the screen. */
     const val SCALE = 8
+
+    /**
+     * Live wallpapers whose home screen is a still picture with moving light on top, and the
+     * asset that holds that picture. It is shown centre-cropped at 1:1, exactly as [store] crops.
+     */
+    val KNOWN_LIVE = mapOf("cz.astro.wallpaper" to "red_plate.jpg")
+
+    /** Prefixes of [Prefs.backdrop]: found by itself, or picked in the app while Android did not report it as set. */
+    private const val AUTO = "live:"
+    private const val FORCED = "liveforced:"
 
     private var cached: Bitmap? = null
     private var cachedStamp = 0L
@@ -49,6 +61,67 @@ object Wallpaper {
         return Point(min(b.width(), b.height()), max(b.width(), b.height()))
     }
 
+    /** The package of the live wallpaper that is set right now, or null for a still picture. */
+    fun livePackage(ctx: Context): String? = try {
+        WallpaperManager.getInstance(ctx).wallpaperInfo?.packageName
+    } catch (e: Exception) {
+        null
+    }
+
+    /** The known live wallpapers that are installed, whether or not one of them is set. */
+    fun installedKnown(ctx: Context): List<String> = KNOWN_LIVE.keys.filter {
+        try { ctx.packageManager.getPackageInfo(it, 0); true } catch (e: Exception) { false }
+    }
+
+    /**
+     * Keeps the backdrop in step with the live wallpaper: takes the picture of a known one,
+     * and drops such a picture again once that wallpaper is no longer set. A picture the user
+     * chose by hand is left alone. Reads and blurs a picture, so call off the main thread.
+     * @return true if the backdrop changed and the widgets need repainting.
+     */
+    @Synchronized
+    fun syncWithLiveWallpaper(ctx: Context): Boolean {
+        val prefs = Prefs(ctx)
+        val current = prefs.backdrop
+        val pkg = livePackage(ctx)
+        if (current.startsWith(FORCED)) {
+            // Chosen by hand in the app: only follow updates of that wallpaper's files.
+            return useLive(ctx, current.split(":")[1], FORCED)
+        }
+        if (pkg != null && pkg in KNOWN_LIVE) {
+            return if (current == "picked") false else useLive(ctx, pkg, AUTO)
+        }
+        if (!current.startsWith(AUTO)) return false
+        clear(ctx)
+        return true
+    }
+
+    /** Takes the backdrop from the known live wallpaper [pkg] because the user said so. */
+    @Synchronized
+    fun useLiveWallpaper(ctx: Context, pkg: String): Boolean {
+        Prefs(ctx).backdrop = ""
+        return useLive(ctx, pkg, if (livePackage(ctx) == pkg) AUTO else FORCED)
+    }
+
+    private fun useLive(ctx: Context, pkg: String, mode: String): Boolean {
+        val prefs = Prefs(ctx)
+        val asset = KNOWN_LIVE[pkg] ?: return false
+        return try {
+            val stamp = "$mode$pkg:${ctx.packageManager.getPackageInfo(pkg, 0).lastUpdateTime}:${screen(ctx)}"
+            if (prefs.backdrop == stamp && exists(ctx)) return false
+            val picture = ctx.createPackageContext(pkg, 0).assets.open(asset).use { BitmapFactory.decodeStream(it) }
+                ?: return false
+            store(ctx, picture)
+            prefs.backdrop = stamp
+            true
+        } catch (e: Exception) {
+            false   // the wallpaper app is gone or changed its files: keep whatever backdrop there is
+        }
+    }
+
+    /** Whether the stored backdrop was taken from a live wallpaper's own picture. */
+    fun fromLive(ctx: Context) = Prefs(ctx).backdrop.let { it.startsWith(AUTO) || it.startsWith(FORCED) }
+
     /** Stores [uri] centre-cropped to the screen, as a launcher would show it. */
     fun import(ctx: Context, uri: Uri) {
         val screen = screen(ctx)
@@ -59,6 +132,7 @@ object Wallpaper {
             if (s < 1f) d.setTargetSize(ceil(info.size.width * s).toInt(), ceil(info.size.height * s).toInt())
         }
         store(ctx, decoded)
+        Prefs(ctx).backdrop = "picked"
     }
 
     /** Stores [picture] centre-cropped to the screen and rebuilds the frost. */
@@ -149,6 +223,7 @@ object Wallpaper {
     fun clear(ctx: Context) {
         wallFile(ctx).delete()
         frostFile(ctx).delete()
+        Prefs(ctx).backdrop = ""
         synchronized(this) { cached = null }
     }
 

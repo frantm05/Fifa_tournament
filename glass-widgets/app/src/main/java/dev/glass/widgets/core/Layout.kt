@@ -15,10 +15,8 @@ data class Box(val x: Float, val y: Float, val w: Float, val h: Float) {
     }
 }
 
+/** The outline of a tile; it also picks the mask of the touch ripple. */
 enum class Shape { ROUND, PILL, CIRCLE }
-
-/** A tappable area. [key] names the action; [shape] picks the ripple mask. */
-data class Target(val key: String, val box: Box, val shape: Shape)
 
 /** Tiles sit this far inside the widget so their soft shadow is not cut off. */
 const val INSET_DP = 4f
@@ -64,11 +62,6 @@ class ClockLayout(w: Float, h: Float, dp: Float) {
     /** Sized so "17/12/26" always fits beside the circle. */
     val labelEm = min(pillH * 0.155f, dateText.w / (8.2f * GLYPH_EM))
 
-    val targets = listOf(
-        Target("clock", clockTile, Shape.ROUND),
-        Target("date", datePill, Shape.PILL),
-        Target("weather", weatherPill, Shape.PILL),
-    )
 }
 
 /** Network and battery pills on the left; profile tile with two round buttons on the right. */
@@ -97,13 +90,6 @@ class InfoLayout(w: Float, h: Float, dp: Float) {
     val social1 = Box.centered(leftCx, profileTile.y + inner.h * 0.72f, button)
     val social2 = Box.centered(rightCx, profileTile.y + inner.h * 0.72f, button)
 
-    val targets = listOf(
-        Target("network", netPill, Shape.PILL),
-        Target("battery", batteryPill, Shape.PILL),
-        Target("profile", Box(profileTile.x, profileTile.y, colW, inner.h * 0.5f), Shape.ROUND),
-        Target("social1", social1, Shape.CIRCLE),
-        Target("social2", social2, Shape.CIRCLE),
-    )
 
     private fun textAfter(circle: Box, pill: Box): Box {
         val x = circle.right + pillH * 0.12f
@@ -125,16 +111,8 @@ class DockLayout(w: Float, h: Float, dp: Float) {
     val googleIcon = Box.centered(searchPill.x + pillH * 0.46f, searchPill.cy, iconSize)
     val lensIcon = Box.centered(searchPill.right - pillH * 0.44f, searchPill.cy, iconSize)
     val micIcon = Box.centered(lensIcon.cx - pillH * 0.63f, searchPill.cy, iconSize)
-
-    val targets = listOf(
-        Target("dock1", buttons[0], Shape.CIRCLE),
-        Target("dock2", buttons[1], Shape.CIRCLE),
-        Target("dock3", buttons[2], Shape.CIRCLE),
-        Target("dock4", buttons[3], Shape.CIRCLE),
-        Target("search", searchPill, Shape.PILL),
-        Target("mic", Box.centered(micIcon.cx, searchPill.cy, pillH * 0.62f), Shape.CIRCLE),
-        Target("lens", Box.centered(lensIcon.cx, searchPill.cy, pillH * 0.62f), Shape.CIRCLE),
-    )
+    val micButton = Box.centered(micIcon.cx, searchPill.cy, pillH * 0.62f)
+    val lensButton = Box.centered(lensIcon.cx, searchPill.cy, pillH * 0.62f)
 }
 
 /**

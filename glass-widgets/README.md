@@ -24,20 +24,45 @@ Hotové APK je v [`dist/GlassWidgets.apk`](dist/GlassWidgets.apk) (Android 12 a 
 ## Jak funguje sklo
 
 Widget nevidí, co launcher kreslí pod ním, a Android 14+ už aplikacím tapetu nevydá.
-Proto si v aplikaci vybereš obrázek tapety (nejpřesnější je screenshot prázdné plochy).
-Aplikace si ho uloží, rozmaže a každá dlaždice si z něj vezme přesně ten kus, nad kterým
-leží. Přidá tón, odlesk, jemné zrno a světelnou hranu.
+Aplikace proto potřebuje vlastní kopii obrazu tapety:
+
+- **Živá tapeta, kterou aplikace zná** (Astro tapeta): její plocha je nehybný obraz
+  s pohyblivým světlem navrch. Aplikace si ten obraz vezme přímo ze souborů tapety, bez
+  jakéhokoli nastavování, a hlídá si, jestli je tapeta pořád nastavená.
+- **Jiná tapeta**: v aplikaci vybereš obrázek tapety nebo screenshot prázdné plochy.
+- **Bez obrazu** je sklo čiré (průsvitné, se světelnou hranou).
+
+Obraz se rozmaže a každá dlaždice si z něj vezme přesně ten kus, nad kterým leží. Sklo není
+úplně neprůhledné, takže pohyb živé tapety pod ním lehce prosvítá (posuvník *Průhlednost
+skla*). Navrch přijde tón, světlo zleva shora, jemné zrno a světelná hrana.
 
 Polohu na obrazovce se widget dozví z klepnutí: Android předává příjemci kliknutí
 souřadnice dotčeného prvku. Proto se po přidání na widget **jednou klepne** („TAP TO ALIGN
 GLASS“). Po přesunutí stačí klepnout na kteroukoli dlaždici, po změně velikosti se
 zarovnání vyžádá znovu.
 
+## Odezva na dotek
+
+Po zarovnání je každá dlaždice a každé tlačítko samostatný prvek. Dotek stiskne jen ten
+jeden: lehce se zmenší, přejede přes něj vlna v jeho vlastním tvaru a po puštění se vrátí.
+Rám widgetu sám na dotek nereaguje.
+
+## Co se bere z telefonu
+
+- **Poloha pro počasí**: přibližná poloha telefonu, zaokrouhlená asi na kilometr; posílá se
+  jen službě Open-Meteo. S povolením „vždy“ se obnovuje i na pozadí, jinak při otevření
+  aplikace a při klepnutí na widget. Ruční výběr města zůstává jako druhá možnost.
+- **Jednotky teploty, pořadí data, 12/24 h, jazyk dne v týdnu**: podle nastavení telefonu.
+- **Operátor a baterie**: ze systému.
+- **Tapeta pro sklo**: viz výše.
+
 ## Nastavení
 
-1. Nainstaluj APK a otevři **Glass Widgets**.
-2. *Sklo a tapeta* → vyber obrázek tapety nebo screenshot prázdné plochy.
-3. Vyplň jméno, fotku a město pro počasí; u tlačítek zvol aplikace a ikony.
+1. Nainstaluj APK a otevři **Glass Widgets**; povol přibližnou polohu, chceš-li počasí bez
+   vybírání města.
+2. *Sklo a tapeta*: u známé živé tapety není co dělat, jinak vyber obrázek tapety nebo
+   screenshot prázdné plochy.
+3. Vyplň jméno a fotku; u tlačítek zvol aplikace a ikony.
 4. *Přidat na plochu* → přidej widgety a na každý jednou klepni.
 5. Na HyperOS povol aplikaci automatické spouštění a vypni pro ni omezení baterie
    (tlačítka jsou v aplikaci dole), ať hodiny, počasí a baterie běží včas.
@@ -53,10 +78,10 @@ Potřebuje Android SDK (platform 36) a JDK 17+. `signing/glass.keystore` je sdí
 jen k tomu, aby šly nové verze instalovat přes staré; nic jiného nechrání.
 
 - `tools/make_font.py` generuje font GlassDot (5×7 tečková matice) do `res/font`.
-- `tools/make_icons.py` převádí ikony Remix Icon na vektorové drawable.
+- `tools/make_icons.py` převádí ikony Phosphor na vektorové drawable.
 
 ## Licence třetích stran
 
-Ikony [Remix Icon](https://remixicon.com) (viz `licenses/`), tvary znaků z
+Ikony [Phosphor](https://phosphoricons.com) (MIT, viz `licenses/`), tvary znaků z
 [oled-font-5x7](https://www.npmjs.com/package/oled-font-5x7) (MIT), počasí
 [Open-Meteo](https://open-meteo.com).

@@ -4,13 +4,22 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
+    <!-- The weather tile follows the phone's approximate position; "background" lets it follow while travelling. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
     <!-- The painted clock is refreshed by an exact alarm every minute (see Ticker). -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
 
-    <!-- Lets the app picker list every launchable app. -->
+    <!--
+      Lets the app picker list every launchable app, and lets the app see which live wallpaper
+      is set, so the glass can be made from that wallpaper's own picture (see Wallpaper).
+    -->
     <queries>
+        <intent>
+            <action android:name="android.service.wallpaper.WallpaperService" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />

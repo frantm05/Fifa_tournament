@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.BitmapShader
+import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorMatrix
@@ -25,16 +26,19 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Draws one widget's static layer: glass tiles, discs, icons and labels.
+ * Draws a widget's tiles, discs, icons and labels.
  *
- * [origin] is the widget's top-left corner on screen. With it and a stored wallpaper the
- * tiles become frosted glass (blurred wallpaper, tint, sheen, grain, lit edge); without
- * either they fall back to plain translucent glass.
+ * All drawing calls take widget coordinates. [layer] decides which bitmap they land in:
+ * the whole widget, or one tile of it (each tappable tile is its own view, so that it
+ * can react to a press on its own).
+ *
+ * [origin] is the widget's top-left corner on screen. With it and a stored backdrop the
+ * tiles become frosted glass (the blurred wallpaper, partly see-through, with a lit rim);
+ * without either they fall back to clear translucent glass.
  */
-class Painter(private val ctx: Context, private val prefs: Prefs, w: Int, h: Int, private val origin: Point?) {
+class Painter(private val ctx: Context, private val prefs: Prefs, private val origin: Point?) {
     val dp = ctx.resources.displayMetrics.density
-    val bitmap: Bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-    private val c = Canvas(bitmap)
+    private var c = Canvas()
     private val frost = if (origin != null) Wallpaper.frost(ctx) else null
     private val font = ctx.resources.getFont(R.font.glassdot)
     val accent = prefs.accent
@@ -44,7 +48,16 @@ class Painter(private val ctx: Context, private val prefs: Prefs, w: Int, h: Int
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         typeface = font
         color = Color.WHITE
-        setShadowLayer(2.5f * dp, 0f, 0.8f * dp, 0x59000000)
+        setShadowLayer(3f * dp, 0f, 0.8f * dp, 0x66000000)
+    }
+
+    /** Paints [block] into a new bitmap that shows the [w]x[h] part of the widget starting at ([x], [y]). */
+    fun layer(x: Int, y: Int, w: Int, h: Int, block: () -> Unit): Bitmap {
+        val bitmap = Bitmap.createBitmap(max(1, w), max(1, h), Bitmap.Config.ARGB_8888)
+        c = Canvas(bitmap)
+        c.translate(-x.toFloat(), -y.toFloat())
+        block()
+        return bitmap
     }
 
     private fun path(box: Box, shape: Shape, radius: Float, inset: Float = 0f): Path {
@@ -58,36 +71,57 @@ class Painter(private val ctx: Context, private val prefs: Prefs, w: Int, h: Int
         }
     }
 
-    private fun shadow(p: Path, strength: Int = 0x40) {
+    /**
+     * The soft shadow a tile casts on the wallpaper. Only the part outside the shape is kept,
+     * because the glass itself is see-through and must not be darkened from below.
+     */
+    fun castShadow(box: Box, shape: Shape, radius: Float = 0f) {
+        val p = path(box, shape, radius)
         fill.reset(); fill.isAntiAlias = true
         fill.color = Color.BLACK
-        fill.setShadowLayer(7f * dp, 0f, 3f * dp, Color.argb(strength, 0, 0, 0))
+        fill.setShadowLayer(9f * dp, 0f, 3f * dp, 0x30000000)
         c.drawPath(p, fill)
         fill.clearShadowLayer()
-        c.drawPath(p, clear)   // keep only the shadow that falls outside the shape
+        c.drawPath(p, clear)
+    }
+
+    /** The shadow under a solid disc that sits on a tile; the disc covers its middle. */
+    fun discShadow(box: Box) {
+        fill.reset(); fill.isAntiAlias = true
+        fill.color = 0x2E000000
+        fill.maskFilter = BlurMaskFilter(5f * dp, BlurMaskFilter.Blur.NORMAL)
+        c.drawOval(box.x + 1.5f * dp, box.y + 3.5f * dp, box.right - 1.5f * dp, box.bottom + 2.5f * dp, fill)
+        fill.maskFilter = null
     }
 
     private fun vertical(box: Box, colors: IntArray, stops: FloatArray? = null) =
         LinearGradient(0f, box.y, 0f, box.bottom, colors, stops, Shader.TileMode.CLAMP)
 
-    /** A frosted-glass surface. */
+    private fun diagonal(box: Box, colors: IntArray, stops: FloatArray) =
+        LinearGradient(box.x, box.y, box.x + box.w * 0.55f, box.bottom, colors, stops, Shader.TileMode.CLAMP)
+
+    /** A pane of glass. */
     fun glass(box: Box, shape: Shape, radius: Float = 0f) {
         val p = path(box, shape, radius)
-        shadow(p)
-
         fill.reset(); fill.isAntiAlias = true
+
         if (frost != null && origin != null) {
-            // Sample the blurred wallpaper exactly where this tile sits on screen.
+            // The blurred wallpaper, sampled exactly where this tile sits on screen. It is not
+            // fully opaque: what moves on a live wallpaper stays faintly visible through it.
             val m = Matrix()
             m.setScale(Wallpaper.SCALE.toFloat(), Wallpaper.SCALE.toFloat())
             m.postTranslate(-origin.x.toFloat(), -origin.y.toFloat())
             fill.shader = BitmapShader(frost, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { setLocalMatrix(m) }
             fill.isFilterBitmap = true
-            fill.colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(1.25f) })
+            fill.colorFilter = ColorMatrixColorFilter(ColorMatrix().apply {
+                setSaturation(1.18f)
+                postConcat(ColorMatrix().apply { setScale(1.10f, 1.10f, 1.10f, 1f) })
+            })
+            fill.alpha = (255 * (1f - prefs.clarity / 100f * 0.7f)).toInt()
             c.drawPath(p, fill)
-            fill.shader = null; fill.colorFilter = null
+            fill.shader = null; fill.colorFilter = null; fill.alpha = 255
         } else {
-            fill.color = 0x26FFFFFF
+            fill.color = 0x1AFFFFFF
             c.drawPath(p, fill)
         }
 
@@ -99,56 +133,65 @@ class Painter(private val ctx: Context, private val prefs: Prefs, w: Int, h: Int
             c.drawPath(p, fill)
         }
 
-        // Sheen: light from above, a faint bounce at the bottom.
-        fill.shader = vertical(box,
-            intArrayOf(0x2EFFFFFF, 0x0AFFFFFF, 0x00FFFFFF, 0x0DFFFFFF), floatArrayOf(0f, 0.35f, 0.75f, 1f))
+        // Body light: brighter toward the upper left where the light comes from.
+        fill.shader = diagonal(box, intArrayOf(0x24FFFFFF, 0x0AFFFFFF, 0x00FFFFFF, 0x12000000), floatArrayOf(0f, 0.4f, 0.7f, 1f))
         c.drawPath(p, fill)
+        fill.shader = null
+
+        // Thickness: a soft bright band just inside the edge, as light scatters in the rim.
+        c.save()
+        c.clipPath(p)
+        fill.style = Paint.Style.STROKE
+        fill.strokeWidth = 7f * dp
+        fill.color = 0x1FFFFFFF
+        fill.maskFilter = BlurMaskFilter(5f * dp, BlurMaskFilter.Blur.NORMAL)
+        c.drawPath(p, fill)
+        fill.maskFilter = null
+        fill.style = Paint.Style.FILL
+        c.restore()
 
         // Grain keeps the blur from banding and gives the frosted feel.
         fill.shader = BitmapShader(noise, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
         c.drawPath(p, fill)
         fill.shader = null
 
-        // Lit edge: bright where the light enters, dim across, a glint where it leaves.
-        val sw = 1.4f * dp
+        // Lit rim: bright where the light enters, faint across, a glint where it leaves.
+        val sw = 1.1f * dp
         fill.style = Paint.Style.STROKE
         fill.strokeWidth = sw
         fill.shader = LinearGradient(box.x, box.y, box.right, box.bottom,
-            intArrayOf(0xE6FFFFFF.toInt(), 0x66FFFFFF, 0x26FFFFFF, 0x8CFFFFFF.toInt()),
-            floatArrayOf(0.08f, 0.38f, 0.66f, 0.95f), Shader.TileMode.CLAMP)
+            intArrayOf(0xD9FFFFFF.toInt(), 0x59FFFFFF, 0x24FFFFFF, 0x73FFFFFF),
+            floatArrayOf(0.05f, 0.36f, 0.68f, 0.97f), Shader.TileMode.CLAMP)
         c.drawPath(path(box, shape, radius, sw / 2), fill)
         fill.shader = null
         fill.style = Paint.Style.FILL
     }
 
-    /** A solid round button in one of the [Slot] styles, or "dim" for a quiet translucent disc. */
-    fun disc(box: Box, style: String) {
+    /**
+     * A round button in one of the [Slot] styles, or "dim" for a quiet translucent disc.
+     * [onTile] is true when the disc lies on a glass tile and may shade it.
+     */
+    fun disc(box: Box, style: String, onTile: Boolean = true) {
         val p = path(box, Shape.CIRCLE, 0f)
         when (style) {
             Slot.GLASS -> return glass(box, Shape.CIRCLE)
             "dim" -> {
                 fill.reset(); fill.isAntiAlias = true
-                fill.color = 0x33FFFFFF
+                fill.color = 0x2BFFFFFF
                 c.drawPath(p, fill)
                 return
             }
         }
-        shadow(p, 0x55)
+        if (onTile) discShadow(box)
         fill.reset(); fill.isAntiAlias = true
+        // Nearly flat: a gentle fall-off reads as a soft surface, a strong one as plastic.
         fill.shader = if (style == Slot.WHITE) {
-            vertical(box, intArrayOf(Color.WHITE, 0xFFE6E6EA.toInt()))
+            vertical(box, intArrayOf(0xFFFAFAFC.toInt(), 0xFFECECF1.toInt()))
         } else {
-            vertical(box, intArrayOf(shade(accent, 1.12f), shade(accent, 0.90f)))
+            vertical(box, intArrayOf(shade(accent, 1.07f), shade(accent, 0.95f)))
         }
         c.drawPath(p, fill)
         fill.shader = null
-        // A thin highlight along the top edge lifts the disc off the glass.
-        fill.style = Paint.Style.STROKE
-        fill.strokeWidth = 1f * dp
-        fill.shader = vertical(box, intArrayOf(0x66FFFFFF, 0x00FFFFFF), floatArrayOf(0f, 0.5f))
-        c.drawPath(path(box, Shape.CIRCLE, 0f, 0.5f * dp), fill)
-        fill.shader = null
-        fill.style = Paint.Style.FILL
     }
 
     /** Icon colour that reads on a disc of [style]. */
@@ -236,7 +279,7 @@ class Painter(private val ctx: Context, private val prefs: Prefs, w: Int, h: Int
             icon("user_fill", box.cx, box.cy, box.w * 0.46f)
             return
         }
-        shadow(p, 0x55)
+        discShadow(box)
         val s = max(box.w / photo.width, box.h / photo.height)
         val m = Matrix()
         m.setScale(s, s)

@@ -9,10 +9,12 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Point
+import android.graphics.drawable.RippleDrawable
 import android.view.View
 import android.widget.FrameLayout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -24,6 +26,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
 import java.util.Date
+import java.util.Locale
 
 /**
  * Renders the real widget RemoteViews off-device and writes PNGs to build/shots,
@@ -48,7 +51,7 @@ class WidgetShotTest {
         Wallpaper.clear(ctx)
         ctx.sendStickyBroadcast(Intent(Intent.ACTION_BATTERY_CHANGED)
             .putExtra(BatteryManager.EXTRA_LEVEL, 41).putExtra(BatteryManager.EXTRA_SCALE, 100))
-        Prefs(ctx).apply { systemClock = false; accent = Prefs.DEFAULT_ACCENT; name = "MATTHEW"; city = "Praha"; lat = 50.08f; lon = 14.43f; temp = 0.4f; weatherCode = 3 }
+        Prefs(ctx).apply { clarity = 30; tone = 6; autoPlace = true; tempUnit = "C"; backdrop = ""; systemClock = false; accent = Prefs.DEFAULT_ACCENT; name = "MATTHEW"; city = "Praha"; lat = 50.08f; lon = 14.43f; temp = 0.4f; weatherCode = 3 }
     }
 
     private fun render(kind: Kind, cal: Cal?, now: Date = Date(NOON)): Bitmap {
@@ -64,11 +67,6 @@ class WidgetShotTest {
         val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         view.draw(Canvas(out))
         return out
-    }
-
-    private fun demoWallpaper(): Bitmap? {
-        val file = File("src/debug/assets/demo_wall.jpg")
-        return if (file.exists()) BitmapFactory.decodeFile(file.path) else null
     }
 
     /** Draws all three widgets onto [wall] the way they would sit on a home screen. */
@@ -90,13 +88,12 @@ class WidgetShotTest {
 
     @Test fun rendersEveryWidgetOnAWallpaper() {
         home(Wallpaper.sample(ctx), "preview")
-        demoWallpaper()?.let { home(it, "demo") }   // optional local picture, not in the repo
     }
 
-    @Test fun tilesAreTranslucentWithoutWallpaperAndOpaqueFrostWithIt() {
+    @Test fun glassIsClearWithoutABackdropAndFrostedWithOne() {
         val plain = render(Kind.CLOCK, Cal(40, 300, w, h, 0, 0))
         val insideTile = plain.getPixel(250, 60)
-        assertTrue("plain glass lets the wallpaper through", Color.alpha(insideTile) in 1..200)
+        assertTrue("clear glass lets the wallpaper through", Color.alpha(insideTile) in 1..120)
 
         val screen = Wallpaper.screen(ctx)
         Wallpaper.store(ctx, Bitmap.createBitmap(screen.x, screen.y, Bitmap.Config.ARGB_8888).also {
@@ -104,8 +101,14 @@ class WidgetShotTest {
         })
         val frosted = render(Kind.CLOCK, Cal(40, 300, w, h, 0, 0))
         val p = frosted.getPixel(250, 60)
-        assertEquals("frosted glass is opaque", 255, Color.alpha(p))
+        assertTrue("frosted glass still lets a moving wallpaper show faintly (${Color.alpha(p)})", Color.alpha(p) in 180..250)
         assertTrue("and takes its colour from the wallpaper", Color.blue(p) > Color.red(p))
+
+        Prefs(ctx).clarity = 0
+        assertEquals("no see-through asked for: opaque", 255, Color.alpha(render(Kind.CLOCK, Cal(40, 300, w, h, 0, 0)).getPixel(250, 60)))
+        Prefs(ctx).clarity = 100
+        assertTrue(Color.alpha(render(Kind.CLOCK, Cal(40, 300, w, h, 0, 0)).getPixel(250, 60)) < 180)
+        Prefs(ctx).clarity = 30
     }
 
     @Test fun gapsBetweenTilesStayClear() {
@@ -114,15 +117,122 @@ class WidgetShotTest {
         assertTrue(Color.alpha(shot.getPixel(w / 2, h / 4)) < 90)
     }
 
-    @Test fun uncalibratedWidgetShowsTheAlignHintAndNoTapTargets() {
-        val rv = WidgetRenderer.build(ctx, Kind.DOCK, 1, null, Point(w, h))
-        val view = rv.apply(ctx, FrameLayout(ctx))
-        assertEquals(View.GONE, view.findViewById<View>(R.id.t0).visibility)
-        val calibrated = WidgetRenderer.build(ctx, Kind.DOCK, 1, Cal(0, 0, w, h, 0, 0), Point(w, h)).apply(ctx, FrameLayout(ctx))
-        assertEquals(View.VISIBLE, calibrated.findViewById<View>(R.id.t0).visibility)
-        assertEquals(View.VISIBLE, calibrated.findViewById<View>(R.id.t6).visibility)
-        assertEquals(View.GONE, calibrated.findViewById<View>(R.id.t7).visibility)
-        assertTrue(calibrated.findViewById<View>(R.id.t0).hasOnClickListeners())
+    @Test fun unplacedWidgetIsOneAlignTargetAndPlacedWidgetHasATilePerPiece() {
+        val unplaced = WidgetRenderer.build(ctx, Kind.DOCK, 1, null, Point(w, h)).apply(ctx, FrameLayout(ctx))
+        assertTrue("the whole widget takes the first tap", unplaced.hasOnClickListeners())
+        assertEquals(null, unplaced.findViewById<View>(R.id.e0))
+
+        val cal = Cal(0, 0, w, h, 0, 0)
+        val placed = WidgetRenderer.build(ctx, Kind.DOCK, 1, cal, Point(w, h)).apply(ctx, FrameLayout(ctx))
+        assertTrue("the frame itself no longer reacts", !placed.hasOnClickListeners() && !placed.isClickable)
+        val pieces = WidgetRenderer.pieces(ctx, Kind.DOCK, Prefs(ctx), w, h, Date(NOON))
+        assertEquals(listOf("dock1", "dock2", "dock3", "dock4", "search", "mic", "lens"), pieces.map { it.key })
+        placed.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
+        placed.layout(0, 0, w, h)
+        pieces.forEachIndexed { i, piece ->
+            val tile = placed.findViewById<View>(WidgetRenderer.FRAME_IDS[i])
+            val picture = placed.findViewById<View>(WidgetRenderer.PICTURE_IDS[i])
+            assertEquals(View.VISIBLE, tile.visibility)
+            assertTrue("${piece.key} takes its own taps", tile.hasOnClickListeners())
+            assertEquals("the frame that reports the position must not move when pressed", null, tile.stateListAnimator)
+            assertTrue("${piece.key}'s picture follows the press of its own frame", picture.isDuplicateParentStateEnabled && picture.parent === tile)
+            assertNotNull("and sinks", picture.stateListAnimator)
+            assertTrue("and ripples in its own shape", picture.foreground is RippleDrawable)
+            tile.isPressed = true
+            assertTrue(picture.isPressed)
+            assertTrue("pressing one tile leaves the others alone",
+                WidgetRenderer.PICTURE_IDS.filterIndexed { j, _ -> j != i }.none { placed.findViewById<View>(it)?.isPressed == true })
+            tile.isPressed = false
+            assertEquals(piece.key, piece.bounds, android.graphics.Rect(tile.left, tile.top, tile.right, tile.bottom))
+            assertTrue(tile.contentDescription.isNotEmpty())
+        }
+    }
+
+    @Test fun everyPieceLiesInsideItsWidget() {
+        for (kind in Kind.values()) for ((pw, ph) in listOf(1000 to 470, 1074 to 546, 700 to 600, 560 to 260)) {
+            for (piece in WidgetRenderer.pieces(ctx, kind, Prefs(ctx), pw, ph, Date(NOON))) {
+                val b = piece.box
+                assertTrue("$kind ${piece.key} in ${pw}x$ph: $b", b.x >= 0 && b.y >= 0 && b.right <= pw && b.bottom <= ph && b.w > 8 && b.h > 8)
+            }
+        }
+    }
+
+    @Test fun placedAndUnplacedWidgetsShowTheSameTiles() {
+        // Without a backdrop the glass does not depend on the position, so the two ways of
+        // building a widget (one picture, or a view per piece) must paint the same thing.
+        for (kind in Kind.values()) {
+            val whole = render(kind, null)
+            val tiles = render(kind, Cal(0, 0, w, h, 0, 0))
+            var differing = 0
+            for (y in 0 until h - 80 step 3) for (x in 0 until w step 3) {     // the bottom strip holds the hint
+                val a = whole.getPixel(x, y); val b = tiles.getPixel(x, y)
+                if (kotlin.math.abs(Color.alpha(a) - Color.alpha(b)) > 24 || kotlin.math.abs(Color.red(a) - Color.red(b)) > 40) differing++
+            }
+            assertTrue("$kind: $differing sampled pixels differ", differing < 60)
+        }
+    }
+
+    @Test fun dateFollowsTheRegionOfThePhone() {
+        val cal = Cal(0, 0, w, h, 0, 0)
+        val before = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.UK)
+            val dayFirst = render(Kind.CLOCK, cal)
+            Locale.setDefault(Locale.US)
+            val monthFirst = render(Kind.CLOCK, cal)
+            assertTrue("17/12 and 12/17 are painted differently", !dayFirst.sameAs(monthFirst))
+        } finally {
+            Locale.setDefault(before)
+        }
+    }
+
+    @Test fun weatherTileAsksForLocationUntilAPlaceIsKnown() {
+        val cal = Cal(0, 0, w, h, 0, 0)
+        val known = render(Kind.CLOCK, cal)
+        Prefs(ctx).apply { lat = Float.NaN; lon = Float.NaN; autoPlace = true }
+        val asking = render(Kind.CLOCK, cal)
+        Prefs(ctx).autoPlace = false
+        val manual = render(Kind.CLOCK, cal)
+        assertTrue(!known.sameAs(asking))
+        assertTrue("\"allow location\" and \"set city\" are different prompts", !asking.sameAs(manual))
+    }
+
+    @Test fun positionIsRoundedToAboutAKilometreAndSmallMovesAreIgnored() {
+        val prefs = Prefs(ctx).apply { lat = Float.NaN; lon = Float.NaN; weatherAt = 5 }
+        assertTrue(Locator.store(prefs, 49.195061, 16.606836))
+        assertEquals(49.2f, prefs.lat, 0.0001f)
+        assertEquals(16.61f, prefs.lon, 0.0001f)
+        assertEquals("a new place needs new weather", 0L, prefs.weatherAt)
+        prefs.weatherAt = 5
+        assertTrue("a walk around the block is the same place", !Locator.store(prefs, 49.2101, 16.6201))
+        assertEquals(49.2f, prefs.lat, 0.0001f)
+        assertEquals(5L, prefs.weatherAt)
+        assertTrue("another town is not", Locator.store(prefs, 50.0755, 14.4378))
+        assertEquals(50.08f, prefs.lat, 0.0001f)
+    }
+
+    @Test fun backdropFromALiveWallpaperGoesAwayWithIt() {
+        // No live wallpaper is set in this test environment.
+        Prefs(ctx).backdrop = ""
+        assertTrue(!Wallpaper.syncWithLiveWallpaper(ctx))
+        Wallpaper.store(ctx, Wallpaper.sample(ctx))
+        Prefs(ctx).backdrop = "picked"
+        assertTrue("a picture chosen by hand is kept", !Wallpaper.syncWithLiveWallpaper(ctx) && Wallpaper.exists(ctx))
+        Prefs(ctx).backdrop = "live:cz.astro.wallpaper:1"
+        assertTrue("one taken from a live wallpaper is dropped once that wallpaper is gone", Wallpaper.syncWithLiveWallpaper(ctx))
+        assertTrue(!Wallpaper.exists(ctx))
+        assertEquals("", Prefs(ctx).backdrop)
+    }
+
+    @Test fun narrowGlyphsSitInTheMiddleOfTheirCell() {
+        // "1" is three dots wide in a five-dot cell. Its ink must be centred like the ink of "8",
+        // not pushed against the left edge of the cell.
+        val paint = android.graphics.Paint().apply { typeface = ctx.resources.getFont(R.font.glassdot); textSize = 1000f }
+        fun centre(s: String) = android.graphics.Rect().also { paint.getTextBounds(s, 0, s.length, it) }.exactCenterX()
+        val full = centre("8")
+        assertEquals(250f, full, 3f)
+        for (glyph in listOf("1", "I", "!", "T")) assertEquals("'$glyph'", full, centre(glyph), 3f)
+        assertEquals("every glyph advances by six dots", 600f, paint.measureText("1"), 1f)
     }
 
     @Test fun clockIsPaintedForTheGivenMinute() {

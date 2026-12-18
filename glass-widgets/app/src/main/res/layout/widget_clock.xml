@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  A placed widget. `bg` holds the shadows the tiles cast. Each tile is a frame (e0, e1, …)
+  placed in pixels by WidgetRenderer (the geometry lives in core/Layout.kt) with the tile's
+  picture inside (i0, i1, …). The frame takes the tap and never moves, so the launcher
+  reports its true position; the picture follows the frame's pressed state and does the
+  visible part: it sinks a little and shows a ripple in the tile's own shape. That keeps
+  touch feedback on the tile that was touched. The widget's outer frame is not clickable.
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:clipChildren="false">
+
+    <ImageView
+        android:id="@+id/bg"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY" />
+
+    <FrameLayout android:id="@+id/e0" style="@style/TileFrame"><ImageView android:id="@+id/i0" style="@style/Tile.Round" /></FrameLayout>
+    <FrameLayout android:id="@+id/e1" style="@style/TileFrame"><ImageView android:id="@+id/i1" style="@style/Tile.Pill" /></FrameLayout>
+    <FrameLayout android:id="@+id/e2" style="@style/TileFrame"><ImageView android:id="@+id/i2" style="@style/Tile.Pill" /></FrameLayout>
+
+    <include layout="@layout/system_clock" />
+</FrameLayout>

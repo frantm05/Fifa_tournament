@@ -53,6 +53,11 @@ def circle(pen, cx, cy, r):
         pen.qCurveTo(off, on)
     pen.closePath()
 
+def bearing(dots):
+    """Left side bearing: where the ink really starts. Renderers place a glyph's left edge at
+    this value, so a glyph whose first columns are empty (1, I, :) would otherwise slide left."""
+    return min(c for c, _ in dots) * PITCH + LEFT - RADIUS if dots else 0
+
 def draw(dots):
     pen = TTGlyphPen(None)
     for c, r in sorted(dots):
@@ -71,8 +76,9 @@ def main(out):
         chars[ord(ch)] = ascii_glyphs[ord(base)] | accent
         chars[ord(ch.lower())] = chars[ord(ch)]                      # widgets are all-caps
     names, cmap, glyphs, metrics = [".notdef"], {}, {}, {}
-    glyphs[".notdef"] = draw(rows("#####", "#...#", "#...#", "#...#", "#...#", "#...#", "#####"))
-    metrics[".notdef"] = (ADVANCE, 0)
+    box = rows("#####", "#...#", "#...#", "#...#", "#...#", "#...#", "#####")
+    glyphs[".notdef"] = draw(box)
+    metrics[".notdef"] = (ADVANCE, bearing(box))
     seen = {}
     for cp in sorted(chars):
         key = frozenset(chars[cp])
@@ -83,7 +89,7 @@ def main(out):
         seen[key] = name
         names.append(name); cmap[cp] = name
         glyphs[name] = draw(chars[cp])
-        metrics[name] = (ADVANCE, 0)
+        metrics[name] = (ADVANCE, bearing(chars[cp]))
     fb = FontBuilder(1000, isTTF=True)
     fb.setupGlyphOrder(names)
     fb.setupCharacterMap(cmap)

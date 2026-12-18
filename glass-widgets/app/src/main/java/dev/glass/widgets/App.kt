@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
+import kotlin.concurrent.thread
 
 class App : Application() {
     private var lastBattery = -1
@@ -36,5 +37,18 @@ class App : Application() {
             addAction(Intent.ACTION_USER_PRESENT)
         })
         Ticker.schedule(this)
+
+        // The glass is made from the wallpaper: follow it when it changes.
+        @Suppress("DEPRECATION")
+        registerReceiver(object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context, intent: Intent) = syncBackdrop()
+        }, IntentFilter(Intent.ACTION_WALLPAPER_CHANGED))
+        syncBackdrop()
+    }
+
+    private fun syncBackdrop() {
+        thread {
+            if (runCatching { Wallpaper.syncWithLiveWallpaper(this) }.getOrDefault(false)) Widgets.updateAll(this)
+        }
     }
 }
