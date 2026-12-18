@@ -178,8 +178,11 @@ object WidgetRenderer {
                 when {
                     !prefs.hasPlace -> {
                         icon("map_pin_fill", cx, cy, size, ink)
-                        if (prefs.autoPlace) label(l.weatherText, l.labelEm, "ALLOW" to 1f, "LOCATION" to 1f)
-                        else label(l.weatherText, l.labelEm, "SET" to 1f, "CITY" to 1f)
+                        when {
+                            !prefs.autoPlace -> label(l.weatherText, l.labelEm, "SET" to 1f, "CITY" to 1f)
+                            Locator.allowed(ctx) -> label(l.weatherText, l.labelEm, "FINDING" to 1f, "PLACE" to 1f)
+                            else -> label(l.weatherText, l.labelEm, "ALLOW" to 1f, "LOCATION" to 1f)
+                        }
                     }
                     prefs.weatherCode < 0 || prefs.temp.isNaN() -> {
                         icon("cloudy_2_fill", cx, cy, size, ink)

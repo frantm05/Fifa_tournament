@@ -84,7 +84,8 @@ object Actions {
     private fun candidates(ctx: Context, action: String): List<Intent> {
         val pm = ctx.packageManager
         fun app(pkg: String) = pm.getLaunchIntentForPackage(pkg)
-        val settings = Intent(ctx, MainActivity::class.java)
+        // From the weather tile the settings open on the question the tile is waiting for.
+        val settings = Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_ASK_LOCATION, action == "builtin:weather")
         return when (action) {
             "builtin:dial" -> listOf(Intent(Intent.ACTION_DIAL))
             "builtin:sms" -> listOf(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MESSAGING))

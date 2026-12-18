@@ -38,6 +38,7 @@ import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import dev.glass.widgets.core.centerCrop
+import java.util.concurrent.Executors
 import kotlin.concurrent.thread
 import kotlin.math.roundToInt
 
@@ -46,6 +47,7 @@ class MainActivity : Activity() {
     private lateinit var prefs: Prefs
     private lateinit var content: LinearLayout
     private val ui = Handler(Looper.getMainLooper())
+    private val painter = Executors.newSingleThreadExecutor()
     private val applyLater = Runnable { applyChanges() }
     private var scrollY = 0
 
@@ -54,6 +56,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
+        if (intent.getBooleanExtra(EXTRA_ASK_LOCATION, false)) prefs.askedLocation = false
         content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(16.dp, 20.dp, 16.dp, 40.dp)
@@ -75,7 +78,7 @@ class MainActivity : Activity() {
         }
         thread {
             val backdrop = runCatching { Wallpaper.syncWithLiveWallpaper(this) }.getOrDefault(false)
-            ui.post { if (backdrop) { Widgets.updateAll(this); rebuild() } }
+            ui.post { if (backdrop) { updateWidgets(); rebuild() } }
         }
         locate()
     }
@@ -97,7 +100,7 @@ class MainActivity : Activity() {
             val moved = runCatching { Locator.update(this, wait = true) }.getOrDefault(false)
             if (moved || prefs.weatherAt == 0L) runCatching { WeatherRepo.refresh(this, force = true) }
             ui.post {
-                Widgets.updateAll(this)
+                updateWidgets()
                 if (moved || hadPlace != prefs.hasPlace) rebuild()
             }
         }
@@ -130,7 +133,7 @@ class MainActivity : Activity() {
                     val ok = Wallpaper.useLiveWallpaper(this, pkg)
                     ui.post {
                         if (!ok) toast("Obraz tapety se nepodařilo načíst")
-                        Widgets.updateAll(this); rebuild()
+                        updateWidgets(); rebuild()
                     }
                 }
             })
@@ -154,7 +157,7 @@ class MainActivity : Activity() {
                 thread {
                     Wallpaper.store(this, Wallpaper.sample(this))
                     prefs.backdrop = "picked"
-                    ui.post { Widgets.updateAll(this); rebuild() }
+                    ui.post { updateWidgets(); rebuild() }
                 }
             })
         }
@@ -241,7 +244,7 @@ class MainActivity : Activity() {
             })
         }
         content.addView(button("Znovu zarovnat sklo u všech widgetů") {
-            prefs.clearAllCals(); Widgets.updateAll(this); toast("Klepni jednou na každý widget")
+            prefs.clearAllCals(); updateWidgets(); toast("Klepni jednou na každý widget")
         })
 
         section("Spolehlivost na HyperOS",
@@ -259,29 +262,50 @@ class MainActivity : Activity() {
 
     /** A live copy of the widget on top of the piece of wallpaper it would cover. */
     private fun preview(kind: Kind, index: Int): View {
-        val screen = Wallpaper.screen(this)
         val w = resources.displayMetrics.widthPixels - 32.dp
         val h = (w * 0.47f).roundToInt()
-        val cal = Cal(16.dp, (screen.y * (0.14f + 0.2f * index)).roundToInt(), w, h, 0, 0)
         val host = FrameLayout(this)
-        val backdrop = Wallpaper.region(this, Rect(cal.x, cal.y, cal.x + w, cal.y + h))
-        host.background = if (backdrop != null) BitmapDrawable(resources, backdrop) else GradientDrawable(
-            GradientDrawable.Orientation.TL_BR, intArrayOf(0xFF7A1C16.toInt(), 0xFF2A0907.toInt()))
+        host.background = placeholder()
         host.clipToOutline = true
-        val rv = WidgetRenderer.build(this, kind, -1, cal.takeIf { backdrop != null }, Point(w, h), interactive = false)
-        host.addView(rv.apply(applicationContext, host))
         host.layoutParams = LinearLayout.LayoutParams(w, h).apply { bottomMargin = 12.dp }
+        paintPreview(host, kind, index, w, h)
         return host
+    }
+
+    private fun placeholder() = GradientDrawable(
+        GradientDrawable.Orientation.TL_BR, intArrayOf(0xFF7A1C16.toInt(), 0xFF2A0907.toInt()))
+
+    /** Painting takes a while with a large wallpaper, so it stays off the main thread. */
+    private fun paintPreview(host: FrameLayout, kind: Kind, index: Int, w: Int, h: Int) {
+        val app = applicationContext
+        painter.execute {
+            val screen = Wallpaper.screen(app)
+            val cal = Cal(16.dp, (screen.y * (0.14f + 0.2f * index)).roundToInt(), w, h, 0, 0)
+            val backdrop = Wallpaper.region(app, Rect(cal.x, cal.y, cal.x + w, cal.y + h))
+            val rv = WidgetRenderer.build(app, kind, -1, cal.takeIf { backdrop != null }, Point(w, h), interactive = false)
+            ui.post {
+                if (isDestroyed) return@post
+                host.background = if (backdrop != null) BitmapDrawable(resources, backdrop) else placeholder()
+                host.removeAllViews()
+                host.addView(rv.apply(app, host))
+            }
+        }
     }
 
     // ---------------------------------------------------------------- actions
 
+    /** Repaints the widgets on the home screen, off the main thread. */
+    private fun updateWidgets() {
+        val app = applicationContext
+        painter.execute { Widgets.updateAll(app) }
+    }
+
     private fun applyChanges() {
-        Widgets.updateAll(this)
+        updateWidgets()
         // Refresh only the previews; rebuilding everything would drop the keyboard.
         Kind.values().forEachIndexed { i, kind ->
-            content.removeViewAt(FIRST_PREVIEW + i)
-            content.addView(preview(kind, i), FIRST_PREVIEW + i)
+            val host = content.getChildAt(FIRST_PREVIEW + i) as? FrameLayout ?: return@forEachIndexed
+            paintPreview(host, kind, i, host.layoutParams.width, host.layoutParams.height)
         }
     }
 
@@ -300,7 +324,7 @@ class MainActivity : Activity() {
             }.isSuccess
             ui.post {
                 if (!ok) toast("Obrázek se nepodařilo načíst")
-                Widgets.updateAll(this)
+                updateWidgets()
                 rebuild()
             }
         }
@@ -335,7 +359,7 @@ class MainActivity : Activity() {
                             prefs.city = p.name; prefs.lat = p.lat; prefs.lon = p.lon; prefs.weatherAt = 0
                             thread {
                                 runCatching { WeatherRepo.refresh(this, force = true) }
-                                ui.post { Widgets.updateAll(this); rebuild() }
+                                ui.post { updateWidgets(); rebuild() }
                             }
                         }.show()
                 }
@@ -377,7 +401,7 @@ class MainActivity : Activity() {
 
     private fun saveSlot(key: String, slot: Slot) {
         prefs.setSlot(key, slot)
-        Widgets.updateAll(this)
+        updateWidgets()
         rebuild()
     }
 
@@ -494,6 +518,9 @@ class MainActivity : Activity() {
     }
 
     companion object {
+        /** Set when the weather tile opens the settings: ask for the location again. */
+        const val EXTRA_ASK_LOCATION = "ask_location"
+
         /** Index of the first preview in [content]: it follows the title and the intro line. */
         private const val FIRST_PREVIEW = 2
         private const val REQ_WALLPAPER = 1
