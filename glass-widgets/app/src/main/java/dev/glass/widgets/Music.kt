@@ -467,17 +467,19 @@ object Music {
         val pkg = appAction(app, null).removePrefix("app:")
         // The system gives the key to the app that played last, which need not be the chosen one.
         if (pkg == Last.load(app).first?.pkg) runCatching { press(KeyEvent.KEYCODE_MEDIA_PLAY) { audio(app).dispatchMediaKeyEvent(it) } }
-        knocking = knock(app, pkg)
+        var asked = false
+        fun ask(c: MediaController) { if (!asked) { asked = true; send(app, c, PLAY, ways(app, c.packageName)) } }
+        // A player that has not played yet is not among the active ones, only its library leads to it.
+        knocking = knock(app, pkg) { if (!plays(it)) ask(it) }
         fun done() { knocking?.disconnect(); knocking = null }
         val until = SystemClock.uptimeMillis() + WAKE_MS
-        var asked = false
         fun look() {
             val c = controller(app)
             when {
                 c != null && plays(c) -> done()
                 SystemClock.uptimeMillis() > until -> { done(); asleep = true; openApp(app) }
                 else -> {
-                    if (c != null && !asked) { asked = true; send(app, c, PLAY, ways(app, c.packageName)) }
+                    c?.let(::ask)
                     ui.postDelayed(::look, WAKING, 400)
                 }
             }
@@ -487,10 +489,14 @@ object Music {
 
     private const val WAKE_MS = 5000L
 
-    /** Starts the player [pkg] in the background if it has a library to offer. */
-    private fun knock(ctx: Context, pkg: String): MediaBrowser? = runCatching {
+    /** Starts the player [pkg] in the background if it has a library to offer, and hands over the way to control it. */
+    private fun knock(ctx: Context, pkg: String, open: (MediaController) -> Unit): MediaBrowser? = runCatching {
         val service = ctx.packageManager.queryIntentServices(Intent("android.media.browse.MediaBrowserService").setPackage(pkg), 0).first().serviceInfo
-        MediaBrowser(ctx, ComponentName(service.packageName, service.name), object : MediaBrowser.ConnectionCallback() {}, null).apply { connect() }
+        var browser: MediaBrowser? = null
+        val callback = object : MediaBrowser.ConnectionCallback() {
+            override fun onConnected() { runCatching { browser?.sessionToken?.let { open(MediaController(ctx, it)) } } }
+        }
+        MediaBrowser(ctx, ComponentName(service.packageName, service.name), callback, null).also { browser = it; it.connect() }
     }.getOrNull()
 
     /** Opens the player that is shown, on its playing song if it says where that is, else the app chosen for music. */
