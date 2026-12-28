@@ -3,6 +3,7 @@ package dev.glass.widgets
 import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
+import android.appwidget.AppWidgetHostView
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Intent
@@ -59,6 +60,9 @@ class MainActivity : Activity() {
 
     private val Int.dp get() = (this * resources.displayMetrics.density).roundToInt()
 
+    /** The shopping list as its preview shows it. */
+    private var shownItems: List<ShopItem>? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
@@ -87,6 +91,11 @@ class MainActivity : Activity() {
             ui.post { if (backdrop) { updateWidgets(); rebuild() } }
         }
         locate()
+        // The list may have changed in the panel or on the home screen; its preview shows the same one.
+        if (Shopping.items(this) != shownItems) {
+            shownItems = Shopping.items(this)
+            refreshPreviews(Kind.SHOPPING)
+        }
     }
 
     private fun askLocation() = requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION), REQ_LOCATION)
@@ -115,6 +124,7 @@ class MainActivity : Activity() {
     // ---------------------------------------------------------------- screen
 
     private fun rebuild() {
+        shownItems = Shopping.items(this)
         val scroll = content.parent as ScrollView
         scrollY = scroll.scrollY
         content.removeAllViews()
@@ -142,6 +152,9 @@ class MainActivity : Activity() {
 
         section("Kulatá tlačítka", "Klepni na řádek a změň aplikaci, ikonu nebo styl.")
         Prefs.SLOT_KEYS.forEach { content.addView(slotRow(it)) }
+
+        section("Nákupní seznam", "Klepnutí na položku ji odškrtne přímo na ploše. Plus přidá další, mikrofon diktuje, košík otevře celý seznam k úpravám. Množství se píše rovnou za název (jogurt 4 ks), víc položek oddělíš čárkou. Seznam zůstává jen v tvém telefonu (a v jeho záloze, pokud ji máš zapnutou).")
+        content.addView(button("Otevřít nákupní seznam") { Actions.run(this, "builtin:shopping") })
 
         val live = Wallpaper.livePackage(this)
         val fromLive = Wallpaper.fromLive(this)
@@ -263,9 +276,9 @@ class MainActivity : Activity() {
         content.addView(text("„Automaticky“ se řídí zemí, kde telefon používáš (podle SIM karty), ne jazykem telefonu. 12/24hodinový čas se bere z nastavení telefonu.", 13f, MUTED).pad(top = 8))
 
         section("Přidat na plochu",
-            "Po přidání na widget jednou klepni – tím zjistí, kde na ploše leží: sklo se zarovná s tapetou a každá dlaždice pak reaguje na dotek zvlášť. Po přesunutí widgetu stačí klepnout na kteroukoli dlaždici.")
+            "Po přidání na widget jednou klepni – tím zjistí, kde na ploše leží: sklo se zarovná s tapetou a každá dlaždice pak reaguje na dotek zvlášť. Po přesunutí widgetu stačí klepnout na kteroukoli dlaždici, u nákupního seznamu na košík, mikrofon nebo plus.")
         val mgr = AppWidgetManager.getInstance(this)
-        listOf(Kind.CLOCK to "Hodiny, datum, počasí", Kind.INFO to "Síť, baterie, profil", Kind.DOCK to "Dock a hledání").forEach { (kind, label) ->
+        listOf(Kind.CLOCK to "Hodiny, datum, počasí", Kind.INFO to "Síť, baterie, profil", Kind.DOCK to "Dock a hledání", Kind.SHOPPING to "Nákupní seznam").forEach { (kind, label) ->
             content.addView(button("＋ $label") {
                 if (mgr.isRequestPinAppWidgetSupported) {
                     mgr.requestPinAppWidget(ComponentName(this, Widgets.PROVIDERS.getValue(kind)), null, null)
@@ -279,7 +292,7 @@ class MainActivity : Activity() {
         })
 
         section("Spolehlivost na HyperOS",
-            "Aby hodiny, počasí a baterie běžely včas i po tom, co systém aplikaci uklidí, povol jí automatické spouštění a vypni pro ni omezení baterie.")
+            "Aby hodiny, počasí a baterie běžely včas a nákupní seznam šel odškrtávat i po tom, co systém aplikaci uklidí, povol jí automatické spouštění a vypni pro ni omezení baterie.")
         content.addView(button("Automatické spouštění") {
             open(Intent().setComponent(ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity")), appDetails())
         })
@@ -305,7 +318,7 @@ class MainActivity : Activity() {
     /** A live copy of the widget on top of the piece of wallpaper it would cover. */
     private fun preview(kind: Kind, index: Int): View {
         val w = resources.displayMetrics.widthPixels - 32.dp
-        val h = (w * 0.47f).roundToInt()
+        val h = (w * if (kind == Kind.SHOPPING) 1.07f else 0.47f).roundToInt()
         val host = FrameLayout(this)
         host.background = placeholder()
         host.clipToOutline = true
@@ -322,14 +335,14 @@ class MainActivity : Activity() {
         val app = applicationContext
         painter.execute {
             val screen = Wallpaper.screen(app)
-            val cal = Cal(16.dp, (screen.y * (0.14f + 0.2f * index)).roundToInt(), w, h, 0, 0)
+            val cal = Cal(16.dp, (screen.y * if (kind == Kind.SHOPPING) 0.16f else 0.14f + 0.2f * index).roundToInt(), w, h, 0, 0)
             val backdrop = Wallpaper.region(app, Rect(cal.x, cal.y, cal.x + w, cal.y + h))
             val rv = WidgetRenderer.build(app, kind, -1, cal.takeIf { backdrop != null }, Point(w, h), interactive = false)
             ui.post {
                 if (isDestroyed) return@post
                 host.background = if (backdrop != null) BitmapDrawable(resources, backdrop) else placeholder()
                 host.removeAllViews()
-                host.addView(rv.apply(app, host))
+                host.addView(rv.apply(app, AppWidgetHostView(app)))   // the rows of a list are only filled in for a widget host
             }
         }
     }
@@ -344,8 +357,12 @@ class MainActivity : Activity() {
 
     private fun applyChanges() {
         updateWidgets()
-        // Refresh only the previews; rebuilding everything would drop the keyboard.
+        refreshPreviews()   // only them; rebuilding everything would drop the keyboard
+    }
+
+    private fun refreshPreviews(only: Kind? = null) {
         Kind.values().forEachIndexed { i, kind ->
+            if (only != null && kind != only) return@forEachIndexed
             val host = content.getChildAt(FIRST_PREVIEW + i) as? FrameLayout ?: return@forEachIndexed
             paintPreview(host, kind, i, host.layoutParams.width, host.layoutParams.height)
         }
@@ -605,6 +622,7 @@ class MainActivity : Activity() {
         /** Short names of the sections for the shortcuts at the top. */
         val JUMP_NAMES = mapOf(
             "Co se otevře po klepnutí" to "Klepnutí", "Kulatá tlačítka" to "Tlačítka", "Sklo a tapeta" to "Sklo",
+            "Nákupní seznam" to "Nákup",
             "Barva akcentu" to "Barva", "Přidat na plochu" to "Přidat widget", "Spolehlivost na HyperOS" to "HyperOS",
         )
 

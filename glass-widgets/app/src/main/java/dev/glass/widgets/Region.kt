@@ -24,6 +24,16 @@ object Region {
 
     private val FAHRENHEIT = setOf("US", "BS", "BZ", "KY", "PW", "LR", "FM", "MH", "PR", "GU", "VI")
 
+    /**
+     * The language to dictate shopping in. A phone set to English is still used to say
+     * "mléko" in Czechia, so the country decides where its language is known here.
+     */
+    fun speech(country: String): String = when (country) {
+        "CZ" -> "cs-CZ"
+        "SK" -> "sk-SK"
+        else -> Locale.getDefault().toLanguageTag()
+    }
+
     /** Upper-case ISO country code, or "" if nothing is known. */
     fun country(ctx: Context): String {
         val tm = ctx.getSystemService(TelephonyManager::class.java)

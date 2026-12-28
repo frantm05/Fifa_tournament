@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Rows of the shopping list. Shared by the row layouts and WidgetRenderer, which paints the same rows into a picture. -->
+<resources>
+    <dimen name="shop_row">46dp</dimen>
+    <dimen name="shop_heading">44dp</dimen>
+    <!-- From the tile's edge to the ticks on the left and to the quantities on the right. -->
+    <dimen name="shop_margin">16dp</dimen>
+    <dimen name="shop_tick">28dp</dimen>
+    <!-- From the tile's edge to the names. -->
+    <dimen name="shop_name">57dp</dimen>
+    <!-- Room for the shadow around a painted word. -->
+    <dimen name="shop_word_pad">4dp</dimen>
+    <!-- shop_name and shop_margin less that room. -->
+    <dimen name="shop_name_start">53dp</dimen>
+    <dimen name="shop_word_margin">12dp</dimen>
+    <dimen name="shop_clear_height">32dp</dimen>
+    <dimen name="shop_pad_top">6dp</dimen>
+    <dimen name="shop_pad_bottom">8dp</dimen>
+</resources>

@@ -36,6 +36,9 @@ ICONS = {
     "home_fill": "house-fill", "notification_fill": "bell-fill", "search_line": "magnifying-glass-bold",
     "refresh_line": "arrows-clockwise-bold", "sim_card_2_fill": "sim-card-fill", "flashlight_fill": "lightning-fill",
     "wifi_fill": "wifi-high-bold", "bluetooth_fill": "bluetooth-bold", "gps_fill": "gps-fix-fill",
+    # shopping list
+    "basket_fill": "basket-fill", "plus_line": "plus-bold", "check_fill": "check-fat-fill",
+    "close_line": "x-bold", "drag_line": "dots-six-vertical-bold",
     # weather
     "sun_fill": "sun-fill", "moon_clear_fill": "moon-fill", "sun_cloudy_fill": "cloud-sun-fill",
     "moon_cloudy_fill": "cloud-moon-fill", "cloudy_fill": "cloud-fill", "cloudy_2_fill": "cloud-fill",

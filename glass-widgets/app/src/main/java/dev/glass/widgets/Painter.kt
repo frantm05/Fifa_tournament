@@ -22,6 +22,7 @@ import dev.glass.widgets.core.Box
 import dev.glass.widgets.core.Shape
 import java.io.File
 import java.util.Random
+import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 
@@ -58,6 +59,12 @@ class Painter(private val ctx: Context, private val prefs: Prefs, private val or
         c.translate(-x.toFloat(), -y.toFloat())
         block()
         return bitmap
+    }
+
+    /** Paints [block] straight onto the [canvas] of a view. */
+    fun on(canvas: Canvas, block: () -> Unit) {
+        c = canvas
+        block()
     }
 
     private fun path(box: Box, shape: Shape, radius: Float, inset: Float = 0f): Path {
@@ -100,8 +107,11 @@ class Painter(private val ctx: Context, private val prefs: Prefs, private val or
     private fun diagonal(box: Box, colors: IntArray, stops: FloatArray) =
         LinearGradient(box.x, box.y, box.x + box.w * 0.55f, box.bottom, colors, stops, Shader.TileMode.CLAMP)
 
-    /** A pane of glass. */
-    fun glass(box: Box, shape: Shape, radius: Float = 0f) {
+    /**
+     * A pane of glass. A [solid] one is for the floating panel: it hides what is behind it, as
+     * that would be other widgets, and is painted with nothing but what a graphics chip can do.
+     */
+    fun glass(box: Box, shape: Shape, radius: Float = 0f, solid: Boolean = false) {
         val p = path(box, shape, radius)
         fill.reset(); fill.isAntiAlias = true
 
@@ -117,11 +127,11 @@ class Painter(private val ctx: Context, private val prefs: Prefs, private val or
                 setSaturation(1.18f)
                 postConcat(ColorMatrix().apply { setScale(1.10f, 1.10f, 1.10f, 1f) })
             })
-            fill.alpha = (255 * (1f - prefs.clarity / 100f * 0.7f)).toInt()
+            fill.alpha = if (solid) 255 else (255 * (1f - prefs.clarity / 100f * 0.7f)).toInt()
             c.drawPath(p, fill)
             fill.shader = null; fill.colorFilter = null; fill.alpha = 255
         } else {
-            fill.color = 0x1AFFFFFF
+            fill.color = if (solid) 0xFF2A2A2F.toInt() else 0x1AFFFFFF
             c.drawPath(p, fill)
         }
 
@@ -142,11 +152,16 @@ class Painter(private val ctx: Context, private val prefs: Prefs, private val or
         c.save()
         c.clipPath(p)
         fill.style = Paint.Style.STROKE
-        fill.strokeWidth = 7f * dp
-        fill.color = 0x1FFFFFFF
-        fill.maskFilter = BlurMaskFilter(5f * dp, BlurMaskFilter.Blur.NORMAL)
-        c.drawPath(p, fill)
-        fill.maskFilter = null
+        if (solid) {
+            fill.color = 0x05FFFFFF
+            for (width in 2..16 step 2) { fill.strokeWidth = width * dp; c.drawPath(p, fill) }
+        } else {
+            fill.strokeWidth = 7f * dp
+            fill.color = 0x1FFFFFFF
+            fill.maskFilter = BlurMaskFilter(5f * dp, BlurMaskFilter.Blur.NORMAL)
+            c.drawPath(p, fill)
+            fill.maskFilter = null
+        }
         fill.style = Paint.Style.FILL
         c.restore()
 
@@ -236,6 +251,64 @@ class Painter(private val ctx: Context, private val prefs: Prefs, private val or
         c.drawText(minutes, x, top + em * CAP + gap + em * CAP, text)
     }
 
+    /** One line starting at [x], its capitals centred on [cy]. Shrinks to at most [maxW] wide, but not below [minEm]: then it is cut. */
+    fun line(s: String, x: Float, cy: Float, em: Float, maxW: Float = Float.MAX_VALUE, color: Int = Color.WHITE, minEm: Float = 0f) {
+        val (t, size) = fit(s.uppercase(), em, maxW, minEm)
+        text.textSize = size
+        text.color = color
+        c.drawText(t, x, cy + size * CAP / 2, text)
+        text.color = Color.WHITE
+    }
+
+    /** The width of [s] without the empty dot column after its last glyph. */
+    fun inkWidth(s: String, em: Float): Float {
+        text.textSize = em
+        return max(0f, text.measureText(s.uppercase()) - em * 0.1f)
+    }
+
+    /** [t] and its size so that it is at most [maxW] wide: shrunk down to [minEm] at most, then cut. */
+    private fun fit(t: String, em: Float, maxW: Float, minEm: Float): Pair<String, Float> {
+        val size = (em * min(1f, maxW / max(1f, inkWidth(t, em)))).coerceAtLeast(minEm)
+        if (minEm == 0f || inkWidth(t, size) <= maxW) return t to size
+        var cut = t
+        while (cut.isNotEmpty() && inkWidth("$cut...", size) > maxW) cut = cut.dropLast(1)
+        return cut.trimEnd() + "..." to size
+    }
+
+    /**
+     * [s] as a picture for a row of a list, with [pad] pixels around it and its capitals in the
+     * vertical middle. Too long for [maxW], it first shrinks to [minEm] and is then cut.
+     */
+    fun word(s: String, em: Float, pad: Int, maxW: Float = Float.MAX_VALUE, minEm: Float = em, color: Int = Color.WHITE): Bitmap {
+        val (t, size) = fit(s.uppercase(), em, maxW, minEm)
+        val w = ceil(inkWidth(t, size)).toInt() + 2 * pad
+        val h = 2 * ceil(size * (CAP / 2 + ACCENT)).toInt() + 2 * pad
+        return layer(0, 0, w, h) { line(t, pad.toFloat(), h / 2f, size, color = color) }
+    }
+
+    fun picture(b: Bitmap, x: Float, y: Float) = c.drawBitmap(b, x, y, null)
+
+    fun drawable(id: Int, box: Box) {
+        val d = ctx.getDrawable(id) ?: return
+        d.setBounds(box.x.toInt(), box.y.toInt(), box.right.toInt(), box.bottom.toInt())
+        d.draw(c)
+    }
+
+    /** Runs [block] with everything outside [box] cut off. */
+    fun clipped(box: Box, block: () -> Unit) {
+        c.save()
+        c.clipRect(box.x, box.y, box.right, box.bottom)
+        block()
+        c.restore()
+    }
+
+    /** A flat pill in one colour. */
+    fun flatPill(box: Box, color: Int) {
+        fill.reset(); fill.isAntiAlias = true
+        fill.color = color
+        c.drawPath(path(box, Shape.PILL, 0f), fill)
+    }
+
     /** One centred line, used for the "tap to align" hint. */
     fun hint(message: String, cx: Float, cy: Float, em: Float) {
         text.textSize = em
@@ -248,8 +321,10 @@ class Painter(private val ctx: Context, private val prefs: Prefs, private val or
         c.drawText(message, cx - wd / 2, cy + em * CAP / 2, text)
     }
 
-    /** Ring gauge with a liquid fill for the battery level. */
-    fun battery(ring: Box, level: Int) {
+    fun battery(ring: Box, level: Int) = gauge(ring, level.coerceIn(0, 100) / 100f, "flashlight_fill", 0.36f)
+
+    /** Ring gauge filled with liquid up to [level] (0..1), with an icon in the middle. */
+    fun gauge(ring: Box, level: Float, icon: String, iconSize: Float, bed: Int = Color.TRANSPARENT) {
         val stroke = ring.w * 0.035f
         fill.reset(); fill.isAntiAlias = true
         fill.style = Paint.Style.STROKE
@@ -258,15 +333,18 @@ class Painter(private val ctx: Context, private val prefs: Prefs, private val or
         c.drawCircle(ring.cx, ring.cy, ring.w / 2 - stroke / 2, fill)
         fill.style = Paint.Style.FILL
 
-        // The liquid is the inner circle cut off at the fill line.
         val r = ring.w / 2 - stroke - ring.w * 0.065f
-        val top = ring.cy + r - 2 * r * level.coerceIn(0, 100) / 100f
+        fill.color = bed
+        c.drawCircle(ring.cx, ring.cy, r, fill)
+        fill.color = Color.BLACK
+        // The liquid is the inner circle cut off at the fill line.
+        val top = ring.cy + r - 2 * r * level
         val liquid = Path().apply { addCircle(ring.cx, ring.cy, r, Path.Direction.CW) }
         liquid.op(Path().apply { addRect(ring.cx - r, top, ring.cx + r, ring.cy + r, Path.Direction.CW) }, Path.Op.INTERSECT)
         fill.shader = vertical(Box(ring.cx - r, ring.cy - r, 2 * r, 2 * r), intArrayOf(shade(accent, 1.12f), shade(accent, 0.92f)))
         c.drawPath(liquid, fill)
         fill.shader = null
-        icon("flashlight_fill", ring.cx, ring.cy, ring.w * 0.36f)
+        icon(icon, ring.cx, ring.cy, ring.w * iconSize)
     }
 
     /** The profile photo, or a placeholder until one is chosen. */
@@ -294,6 +372,8 @@ class Painter(private val ctx: Context, private val prefs: Prefs, private val or
         /** Cap height and line pitch of the dot font, in em. */
         const val CAP = 0.7f
         const val LINE = 1.035f
+        /** How far accents rise above the capitals, in em. */
+        const val ACCENT = 0.32f
 
         fun avatarFile(ctx: Context) = File(ctx.filesDir, "avatar.png")
 

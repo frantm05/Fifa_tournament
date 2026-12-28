@@ -63,7 +63,7 @@ class TickReceiver : BroadcastReceiver() {
 class SystemEventReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         RefreshJob.schedule(ctx)
-        Widgets.updateAll(ctx)
+        Widgets.inBackground(goAsync()) { Widgets.updateAll(ctx) }
         Ticker.schedule(ctx)
     }
 }

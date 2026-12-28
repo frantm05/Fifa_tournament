@@ -1,6 +1,6 @@
 # Glass Widgets
 
-Tři widgety pro Android ve stylu „mléčné sklo + tečková matice“. Náhrada za sestavu
+Čtyři widgety pro Android ve stylu „mléčné sklo + tečková matice“. Náhrada za sestavu
 z KWGT, u které na HyperOS mizely ikony.
 
 | Widget | Obsah |
@@ -8,6 +8,7 @@ z KWGT, u které na HyperOS mizely ikony.
 | Hodiny | čas, datum, počasí |
 | Info | operátor, baterie, profil a dvě tlačítka |
 | Dock | čtyři tlačítka aplikací a hledání (výchozí prohlížeč) |
+| Nákupní seznam | košík s počtem, mikrofon, přidání a posuvný seznam k odškrtávání |
 
 Hotové APK je v [`dist/GlassWidgets.apk`](dist/GlassWidgets.apk) (Android 12 a novější).
 
@@ -38,8 +39,8 @@ skla*). Navrch přijde tón, světlo zleva shora, jemné zrno a světelná hrana
 
 Polohu na obrazovce se widget dozví z klepnutí: Android předává příjemci kliknutí
 souřadnice dotčeného prvku. Proto se po přidání na widget **jednou klepne** („TAP TO ALIGN
-GLASS“). Po přesunutí stačí klepnout na kteroukoli dlaždici, po změně velikosti se
-zarovnání vyžádá znovu.
+GLASS“). Po přesunutí stačí klepnout na kteroukoli dlaždici (u nákupního seznamu na košík,
+mikrofon nebo plus), po změně velikosti se zarovnání vyžádá znovu.
 
 ## Odezva na dotek
 
@@ -50,6 +51,23 @@ Rám widgetu sám na dotek nereaguje.
 Nic se při tom nehýbe ani nezmenšuje, a to záměrně: launcher HyperOS přehrával animaci
 zmenšení od nuly při každém překreslení widgetu (i při změně minuty), takže dlaždice
 problikávaly.
+
+## Nákupní seznam
+
+- **Klepnutí na řádek** položku odškrtne přímo na ploše, nic se neotevírá. Odškrtnutá zůstane
+  chvíli na místě a pak se přesune dolů pod *BOUGHT*; další klepnutí ji vrátí. *CLEAR* smaže
+  koupené.
+- **Plus** otevře nad plochou skleněný panel s polem a návrhy toho, co kupuješ nejčastěji.
+  Množství se píše rovnou za název (`jogurt 4 ks`, `2 litry mléka`), víc položek oddělí čárka.
+- **Mikrofon** diktuje; jazyk se řídí zemí SIM karty, ne jazykem telefonu. Rozpoznaný text se
+  nejdřív ukáže v poli.
+- **Košík** otevře celý seznam: úprava, přesouvání za úchyt, mazání.
+- **Prázdný seznam** nabídne obvyklé položky k přidání jedním klepnutím.
+
+Seznam je uložený jen v aplikaci v telefonu (a v jeho záloze, je-li zapnutá). Řádky se posílají
+do launcheru rovnou s widgetem, ne až na vyžádání, takže nezůstanou prázdné, když systém
+aplikaci uklidí. Samotné odškrtnutí ale aplikaci na okamžik potřebuje: na HyperOS proto musí
+mít povolené automatické spouštění.
 
 ## Co se otevře po klepnutí
 

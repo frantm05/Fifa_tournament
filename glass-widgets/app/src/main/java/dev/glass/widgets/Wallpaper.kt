@@ -55,6 +55,9 @@ object Wallpaper {
 
     fun exists(ctx: Context) = frostFile(ctx).exists()
 
+    /** Changes whenever the picture behind the glass does. */
+    fun stamp(ctx: Context): Long = frostFile(ctx).lastModified()
+
     /** Physical screen size in portrait pixels: the space tap coordinates are reported in. */
     fun screen(ctx: Context): Point {
         val b = ctx.getSystemService(WindowManager::class.java).maximumWindowMetrics.bounds

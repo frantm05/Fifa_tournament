@@ -21,6 +21,7 @@ import dev.glass.widgets.core.ClockLayout
 import dev.glass.widgets.core.DockLayout
 import dev.glass.widgets.core.InfoLayout
 import dev.glass.widgets.core.Shape
+import dev.glass.widgets.core.ShoppingLayout
 import dev.glass.widgets.core.WeatherCodes
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -29,7 +30,7 @@ import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
-enum class Kind { CLOCK, INFO, DOCK }
+enum class Kind { CLOCK, INFO, DOCK, SHOPPING }
 
 /**
  * One tappable part of a widget. Each piece becomes its own view, so a press lights up
@@ -50,9 +51,9 @@ class Piece(
 /** Builds the RemoteViews for a widget: painted pieces that react to touch one by one. */
 object WidgetRenderer {
     /** The frame of each piece (it takes the tap) and the picture inside it (it shows the press). */
-    val FRAME_IDS = intArrayOf(R.id.e0, R.id.e1, R.id.e2, R.id.e3, R.id.e4, R.id.e5, R.id.e6)
-    val PICTURE_IDS = intArrayOf(R.id.i0, R.id.i1, R.id.i2, R.id.i3, R.id.i4, R.id.i5, R.id.i6)
-    val VEIL_IDS = intArrayOf(R.id.h0, R.id.h1, R.id.h2, R.id.h3, R.id.h4, R.id.h5, R.id.h6)
+    val FRAME_IDS = intArrayOf(R.id.e0, R.id.e1, R.id.e2, R.id.e3, R.id.e4, R.id.e5, R.id.e6, R.id.e7, R.id.e8, R.id.e9, R.id.e10)
+    val PICTURE_IDS = intArrayOf(R.id.i0, R.id.i1, R.id.i2, R.id.i3, R.id.i4, R.id.i5, R.id.i6, R.id.i7, R.id.i8, R.id.i9, R.id.i10)
+    val VEIL_IDS = intArrayOf(R.id.h0, R.id.h1, R.id.h2, R.id.h3, R.id.h4, R.id.h5, R.id.h6, R.id.h7, R.id.h8, R.id.h9, R.id.h10)
     const val VEIL_ON_DARK = 0x3DFFFFFF
     const val VEIL_ON_LIGHT = 0x33000000
     private const val PX = TypedValue.COMPLEX_UNIT_PX
@@ -77,13 +78,16 @@ object WidgetRenderer {
         val h = (cal?.h ?: estimate.y).coerceAtLeast(64)
         val prefs = Prefs(ctx)
         val painter = Painter(ctx, prefs, cal?.let { Point(it.x, it.y) })
-        val pieces = pieces(ctx, kind, prefs, w, h, now)
+        val shopping = if (kind == Kind.SHOPPING) ShoppingView(ctx, ShoppingLayout(w.toFloat(), h.toFloat(), painter.dp)) else null
+        val pieces = shopping?.pieces() ?: pieces(ctx, kind, prefs, w, h, now)
 
         if (cal == null) {
             val rv = RemoteViews(ctx.packageName, R.layout.widget)
             rv.setImageViewBitmap(R.id.bg, painter.layer(0, 0, w, h) {
                 pieces.forEach { it.shadow?.invoke(painter) }
+                shopping?.drawBase(painter)
                 pieces.forEach { it.draw(painter) }
+                shopping?.drawRows(painter)
                 if (interactive) painter.hint("TAP TO ALIGN GLASS", w / 2f, h - 15f * painter.dp, 9f * painter.dp)
             })
             if (kind == Kind.CLOCK && prefs.systemClock) placeSystemClocks(rv, ClockLayout(w.toFloat(), h.toFloat(), painter.dp))
@@ -95,18 +99,29 @@ object WidgetRenderer {
             Kind.CLOCK -> R.layout.widget_clock
             Kind.INFO -> R.layout.widget_info
             Kind.DOCK -> R.layout.widget_dock
+            Kind.SHOPPING -> R.layout.widget_shopping
         })
-        rv.setImageViewBitmap(R.id.bg, painter.layer(0, 0, w, h) { pieces.forEach { it.shadow?.invoke(painter) } })
+        var used = 0L
+        fun show(viewId: Int, picture: Bitmap) { used += picture.byteCount; rv.setImageViewBitmap(viewId, picture) }
+        show(R.id.bg, shopping?.base(painter, prefs, cal, pieces, keep = interactive)
+            ?: painter.layer(0, 0, w, h) { pieces.forEach { it.shadow?.invoke(painter) } })
         pieces.forEachIndexed { i, piece ->
             val viewId = FRAME_IDS[i]
             val b = piece.bounds
-            rv.setImageViewBitmap(PICTURE_IDS[i], painter.layer(b.left, b.top, b.width(), b.height()) { piece.draw(painter) })
+            show(PICTURE_IDS[i], painter.layer(b.left, b.top, b.width(), b.height()) { piece.draw(painter) })
             place(rv, viewId, b.left, b.top, b.width(), b.height())
             rv.setColorStateList(VEIL_IDS[i], "setBackgroundTintList",
                 ColorStateList.valueOf(if (piece.light) VEIL_ON_LIGHT else VEIL_ON_DARK))
             rv.setContentDescription(viewId, Actions.describe(ctx, prefs, piece.key))
-            if (interactive) rv.setOnClickPendingIntent(viewId, tap(ctx, id, piece.key))
+            if (interactive) rv.setOnClickPendingIntent(viewId,
+                if (piece.key.startsWith(ShoppingView.AGAIN)) ShoppingView.addAgain(ctx, piece.key) else tap(ctx, id, piece.key))
             rv.setViewVisibility(viewId, View.VISIBLE)
+        }
+        if (shopping != null) {
+            // The launcher keeps the views between updates, so pills of a list that was empty must be put away.
+            for (i in pieces.size until FRAME_IDS.size) rv.setViewVisibility(FRAME_IDS[i], View.GONE)
+            place(rv, R.id.shop_box, ShoppingLayout(w.toFloat(), h.toFloat(), painter.dp).listTile)
+            shopping.fillList(rv, painter, used, interactive)
         }
         if (kind == Kind.CLOCK && prefs.systemClock) placeSystemClocks(rv, ClockLayout(w.toFloat(), h.toFloat(), painter.dp))
         return rv
@@ -155,6 +170,7 @@ object WidgetRenderer {
             Kind.CLOCK -> clockPieces(ctx, prefs, ClockLayout(w.toFloat(), h.toFloat(), dp), now)
             Kind.INFO -> infoPieces(ctx, prefs, InfoLayout(w.toFloat(), h.toFloat(), dp))
             Kind.DOCK -> dockPieces(prefs, DockLayout(w.toFloat(), h.toFloat(), dp))
+            Kind.SHOPPING -> ShoppingView(ctx, ShoppingLayout(w.toFloat(), h.toFloat(), dp)).pieces()
         }
     }
 

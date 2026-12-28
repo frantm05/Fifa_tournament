@@ -1,6 +1,7 @@
 package dev.glass.widgets
 
 import android.app.Activity
+import android.appwidget.AppWidgetHostView
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -56,13 +57,17 @@ class WidgetShotTest {
         Prefs(ctx).apply { clarity = 30; tone = 6; autoPlace = true; tempUnit = "C"; backdrop = ""; systemClock = false; accent = Prefs.DEFAULT_ACCENT; name = "MATTHEW"; city = "Praha"; lat = 50.08f; lon = 14.43f; temp = 0.4f; weatherCode = 3 }
     }
 
+    /** The shopping list is as tall as two of the others. */
+    private fun heightOf(kind: Kind) = if (kind == Kind.SHOPPING) 2 * h + 60 else h
+
     private fun render(kind: Kind, cal: Cal?, now: Date = Date(NOON)): Bitmap {
+        val h = heightOf(kind)
         val rv = WidgetRenderer.build(ctx, kind, 1, cal, Point(w, h), interactive = cal == null, now = now)
         // TextClock only shows the time once it is attached to a window.
         val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
         val host = FrameLayout(activity)
         activity.setContentView(host)
-        val view = rv.apply(ctx, host)
+        val view = rv.apply(ctx, AppWidgetHostView(ctx))
         host.addView(view)
         view.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
         view.layout(0, 0, w, h)
@@ -78,17 +83,22 @@ class WidgetShotTest {
         val home = BitmapFactory.decodeFile(File(ctx.filesDir, "wall.jpg").path).copy(Bitmap.Config.ARGB_8888, true)
         val canvas = Canvas(home)
         Kind.values().forEachIndexed { i, kind ->
-            val cal = Cal((screen.x - w) / 2, 330 + i * (h + 60), w, h, 0, 0)
+            if (kind == Kind.SHOPPING) canvas.drawBitmap(BitmapFactory.decodeFile(File(ctx.filesDir, "wall.jpg").path), 0f, 0f, null)   // on a page of its own
+            val h = heightOf(kind)
+            val cal = Cal((screen.x - w) / 2, 330 + i % 3 * (h + 60), w, h, 0, 0)
             val shot = render(kind, cal)
             assertEquals(w, shot.width)
             canvas.drawBitmap(shot, cal.x.toFloat(), cal.y.toFloat(), null)
             val tile = Bitmap.createBitmap(home, cal.x, cal.y, w, h)
             File(shots, "${prefix}_${kind.name.lowercase()}.png").outputStream().use { tile.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            if (kind == Kind.DOCK) File(shots, "${prefix}_home.png").outputStream().use { home.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
-        File(shots, "${prefix}_home.png").outputStream().use { home.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     @Test fun rendersEveryWidgetOnAWallpaper() {
+        Shopping.add(ctx, "Mléko 2 l, Chléb, Vejce 10 ks, Kuřecí prsa 500 g, Toaletní papír, Máslo, Banány 6 ks")
+        Shopping.items(ctx).takeLast(2).forEach { Shopping.toggle(ctx, it.id) }
+        Shopping.settle(ctx)
         home(Wallpaper.sample(ctx), "preview")
     }
 
@@ -155,7 +165,8 @@ class WidgetShotTest {
     }
 
     @Test fun everyPieceLiesInsideItsWidget() {
-        for (kind in Kind.values()) for ((pw, ph) in listOf(1000 to 470, 1074 to 546, 700 to 600, 560 to 260)) {
+        for (kind in Kind.values()) for ((pw, ph) in listOf(1000 to 470, 1074 to 546, 1074 to 1156, 700 to 600, 560 to 260)) {
+            if (kind == Kind.SHOPPING && ph < 470) continue   // smaller than its provider allows
             for (piece in WidgetRenderer.pieces(ctx, kind, Prefs(ctx), pw, ph, Date(NOON))) {
                 val b = piece.box
                 assertTrue("$kind ${piece.key} in ${pw}x$ph: $b", b.x >= 0 && b.y >= 0 && b.right <= pw && b.bottom <= ph && b.w > 8 && b.h > 8)
@@ -167,6 +178,7 @@ class WidgetShotTest {
         // Without a backdrop the glass does not depend on the position, so the two ways of
         // building a widget (one picture, or a view per piece) must paint the same thing.
         for (kind in Kind.values()) {
+            val h = heightOf(kind)
             val whole = render(kind, null)
             val tiles = render(kind, Cal(0, 0, w, h, 0, 0))
             var differing = 0

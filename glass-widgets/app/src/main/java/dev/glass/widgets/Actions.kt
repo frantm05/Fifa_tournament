@@ -28,6 +28,9 @@ object Actions {
         "builtin:system_settings" to "Nastavení telefonu",
         "builtin:network" to "Nastavení sítě",
         "builtin:battery" to "Baterie",
+        "builtin:shopping" to "Nákupní seznam",
+        "builtin:shopping_add" to "Nákupní seznam – přidat položku",
+        "builtin:shopping_mic" to "Nákupní seznam – nadiktovat",
         "builtin:settings" to "Nastavení Glass Widgets",
     )
 
@@ -35,11 +38,13 @@ object Actions {
     fun forKey(prefs: Prefs, key: String): String = when (key) {
         in Prefs.SLOT_KEYS -> prefs.slot(key).action
         in Prefs.DEFAULT_ACTIONS -> prefs.action(key)
+        "shopping", "shopping_mic", "shopping_add" -> "builtin:$key"
         else -> "builtin:settings"
     }
 
     /** What a screen reader says for the piece [key]. */
     fun describe(ctx: Context, prefs: Prefs, key: String): String {
+        if (key.startsWith(ShoppingView.AGAIN)) return "Přidat na seznam: ${key.removePrefix(ShoppingView.AGAIN)}"
         val opens = label(ctx, forKey(prefs, key))
         return Prefs.TILE_NAMES[key]?.let { "$it, otevře: $opens" } ?: opens
     }
@@ -124,6 +129,8 @@ object Actions {
             // With a place known the tile opens a weather app; without one, the question it waits for.
             "builtin:weather" -> if (Prefs(ctx).hasPlace) WEATHER_APPS.mapNotNull(::app) else listOf(settings)
             "builtin:settings" -> listOf(settings)
+            "builtin:shopping", "builtin:shopping_add", "builtin:shopping_mic" ->
+                listOf(Intent(ctx, ShoppingActivity::class.java).putExtra(ShoppingActivity.EXTRA_MODE, action.removePrefix("builtin:")))
             else -> listOfNotNull(app(action.removePrefix("app:")))
         }
     }

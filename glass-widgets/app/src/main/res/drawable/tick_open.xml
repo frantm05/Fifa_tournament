@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The tick of an item still to buy: an open circle. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="@dimen/shop_tick"
+    android:height="@dimen/shop_tick"
+    android:viewportWidth="256"
+    android:viewportHeight="256">
+    <path android:strokeColor="#E6FFFFFF" android:strokeWidth="20" android:pathData="M128,10a118,118 0 1,1 0,236a118,118 0 1,1 0,-236z" />
+</vector>

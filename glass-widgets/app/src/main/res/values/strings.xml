@@ -4,4 +4,6 @@
     <string name="widget_clock">Glass · hodiny, datum, počasí</string>
     <string name="widget_info">Glass · síť, baterie, profil</string>
     <string name="widget_dock">Glass · dock a hledání</string>
+    <string name="widget_shopping">Glass · nákupní seznam</string>
+    <string name="shopping_panel">Nákupní seznam</string>
 </resources>
