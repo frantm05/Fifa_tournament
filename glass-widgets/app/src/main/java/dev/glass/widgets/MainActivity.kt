@@ -358,7 +358,7 @@ class MainActivity : Activity() {
             return
         }
         section(MUSIC, "Aby widget viděl, co hraje, potřebuje v Androidu „přístup k oznámením“ – jinou cestu k přehrávání systém aplikacím nedává. Samotná oznámení aplikace nečte: v nastavení má všechny jejich druhy vypnuté. Údaje o skladbách z telefonu neodcházejí.")
-        step("1", "Otevři přístup a zapni ho pro Glass Widgets.")
+        step("1", "Otevři přístup a zapni ho pro Glass Widgets. Android přitom vypíše, že aplikace bude moct číst oznámení a odpovídat na ně. Je to jeho obecný text pro tohle povolení. Po zapnutí uvidíš, že u všech druhů oznámení zůstalo políčko prázdné.")
         content.addView(button("Povolit přístup k přehrávání") { openAccess() })
         step("2", "Nejde zapnout, nebo se ukáže „Omezené nastavení“? U aplikací nainstalovaných mimo Obchod Play je to běžné. Zavři hlášku, otevři informace o aplikaci a vpravo nahoře v nabídce ⋮ (na Xiaomi může být až dole na stránce) klepni na „Povolit omezená nastavení“.")
         content.addView(button("Informace o aplikaci") { open(appDetails()) })

@@ -75,19 +75,26 @@ class PhoneDemoTest {
         val player = FakePlayer(ctx).song("Night Drive", "Nova Signal", cover = sleeve).plays()
         paint(ctx, "phone_music", place)
         paint(ctx, "phone_music_unplaced", place, placed = false)
-        val activity = Robolectric.buildActivity(MusicActivity::class.java).setup().get()
-        repeat(5) { Thread.sleep(200); shadowOf(android.os.Looper.getMainLooper()).idle() }
-        val shot = BitmapFactory.decodeFile(File(shots, "phone_music.png").path).copy(Bitmap.Config.ARGB_8888, true)
-        Canvas(shot).apply { drawColor(0x73000000); activity.window.decorView.draw(this) }
-        File(shots, "phone_panel_music.png").outputStream().use { shot.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        panel("phone_music", "phone_panel_music")
         player.song("Echo Chamber (Extended Version)", "The Long Distance Runners").pauses(160_000)
         paint(ctx, "phone_music_paused", place)
         player.song("Epizoda 48 – Příběh čerstvě pražené kávy", "Ranní káva", cover = null) { putString(android.media.MediaMetadata.METADATA_KEY_GENRE, "Podcast") }.plays(50_000)
         paint(ctx, "phone_music_podcast", place)
+        panel("phone_music_podcast", "phone_panel_podcast")
         player.song("Půlnoční vlak", "Modrá zóna", cover = sleeve).pauses()
         Music.Last.save(ctx, Music.read(ctx))
         shadowOf(ctx.getSystemService(android.media.session.MediaSessionManager::class.java)).clearControllers()
         paint(ctx, "phone_music_idle", place)
+    }
+
+    /** The player's panel over the picture [behind]. */
+    private fun panel(behind: String, name: String) {
+        val c = Robolectric.buildActivity(MusicActivity::class.java).setup()
+        repeat(5) { Thread.sleep(200); shadowOf(android.os.Looper.getMainLooper()).idle() }
+        val shot = BitmapFactory.decodeFile(File(shots, "$behind.png").path).copy(Bitmap.Config.ARGB_8888, true)
+        Canvas(shot).apply { drawColor(0x73000000); c.get().window.decorView.draw(this) }
+        File(shots, "$name.png").outputStream().use { shot.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        c.pause().stop().destroy()
     }
 
     private val shots = File(System.getProperty("glass.shots") ?: "build/shots").apply { mkdirs() }

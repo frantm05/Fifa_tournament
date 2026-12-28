@@ -1,6 +1,7 @@
 package dev.glass.widgets
 
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Outline
 import android.graphics.drawable.GradientDrawable
@@ -49,6 +50,7 @@ class MusicActivity : PanelActivity() {
     private var now = Playing(linked = true)
     private var drawnCover: Int? = null
     private var drawnApp: String? = null
+    private var drawnSpeech = false
     /** Until when the sliders wait for the player to follow the finger, instead of jumping back. */
     private var trustUntil = 0L
     private var wantOutput = false
@@ -203,6 +205,13 @@ class MusicActivity : PanelActivity() {
         })
     }
 
+    /** A few letters as large as the icon of a round button. */
+    private fun words(s: String): Bitmap {
+        val p = Painter(this, prefs, null)
+        val w = 48.dp; val h = 26.dp
+        return p.layer(0, 0, w, h) { p.centred(s, w / 2f, h / 2f, 16.dp.toFloat(), 0f, w.toFloat(), Color.WHITE) }
+    }
+
     // ---------------------------------------------------------------- state
 
     /** Looks at the player several times a second while the panel is open; there is no cheaper way to be on time. */
@@ -252,6 +261,13 @@ class MusicActivity : PanelActivity() {
         val speech = t?.podcast == true
         prev.alpha = if (state.live && (speech || state.canPrev)) 1f else 0.45f
         next.alpha = if (state.live && (speech || state.canNext)) 1f else 0.45f
+        if (drawnSpeech != speech) {
+            drawnSpeech = speech
+            for ((button, icon, seconds) in listOf(Triple(prev, R.drawable.ic_skip_prev_fill, "-15 S"), Triple(next, R.drawable.ic_skip_next_fill, "+30 S"))) {
+                button.scaleType = if (speech) ImageView.ScaleType.CENTER else ImageView.ScaleType.FIT_CENTER
+                if (speech) button.setImageBitmap(words(seconds)) else button.setImageResource(icon)
+            }
+        }
         prev.contentDescription = if (speech) "O 15 sekund zpět" else "Předchozí skladba"
         next.contentDescription = if (speech) "O 30 sekund dál" else "Další skladba"
         play.setImageResource(if (state.playing) R.drawable.ic_pause_fill else R.drawable.ic_play_fill)
