@@ -59,6 +59,37 @@ class PhoneDemoTest {
         }
     }
 
+    /** The music player in every state the design was approved in, and its panel. */
+    @Test fun paintsThePlayer() {
+        val picture = File("src/debug/assets/demo_wall.jpg")
+        assumeTrue(picture.exists())
+        val ctx: Context = RuntimeEnvironment.getApplication()
+        Prefs(ctx).apply { clarity = 51; blur = 78; tone = -24 }
+        Wallpaper.store(ctx, BitmapFactory.decodeFile(picture.path))
+        val place = Cal(103, 459, 1074, 1156, 0, 0) to Kind.MUSIC
+        val sleeve = BitmapFactory.decodeFile("src/debug/assets/demo_cover.png") ?: FakePlayer.sleeve()
+        paint(ctx, "phone_music_connect", place)
+        FakePlayer.allow(ctx, true)
+        paint(ctx, "phone_music_new", place)
+        ctx.getSystemService(android.media.AudioManager::class.java).setStreamVolume(android.media.AudioManager.STREAM_MUSIC, 10, 0)
+        val player = FakePlayer(ctx).song("Night Drive", "Nova Signal", cover = sleeve).plays()
+        paint(ctx, "phone_music", place)
+        paint(ctx, "phone_music_unplaced", place, placed = false)
+        val activity = Robolectric.buildActivity(MusicActivity::class.java).setup().get()
+        repeat(5) { Thread.sleep(200); shadowOf(android.os.Looper.getMainLooper()).idle() }
+        val shot = BitmapFactory.decodeFile(File(shots, "phone_music.png").path).copy(Bitmap.Config.ARGB_8888, true)
+        Canvas(shot).apply { drawColor(0x73000000); activity.window.decorView.draw(this) }
+        File(shots, "phone_panel_music.png").outputStream().use { shot.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        player.song("Echo Chamber (Extended Version)", "The Long Distance Runners").pauses(160_000)
+        paint(ctx, "phone_music_paused", place)
+        player.song("Epizoda 48 – Příběh čerstvě pražené kávy", "Ranní káva", cover = null) { putString(android.media.MediaMetadata.METADATA_KEY_GENRE, "Podcast") }.plays(50_000)
+        paint(ctx, "phone_music_podcast", place)
+        player.song("Půlnoční vlak", "Modrá zóna", cover = sleeve).pauses()
+        Music.Last.save(ctx, Music.read(ctx))
+        shadowOf(ctx.getSystemService(android.media.session.MediaSessionManager::class.java)).clearControllers()
+        paint(ctx, "phone_music_idle", place)
+    }
+
     private val shots = File(System.getProperty("glass.shots") ?: "build/shots").apply { mkdirs() }
 
     private fun paint(ctx: Context, name: String, vararg widgets: Pair<Cal, Kind>, placed: Boolean = true) {

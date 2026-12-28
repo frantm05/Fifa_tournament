@@ -110,9 +110,19 @@ class Prefs(ctx: Context) {
     var isDay: Boolean
         get() = sp.getBoolean("isDay", true)
         set(v) = sp.edit().putBoolean("isDay", v).apply()
+    /** The phone's version if it refused to change the volume from the widget (see VolumeLock), else "". */
+    var volumeLock: String
+        get() = sp.getString("volumeLock", "")!!
+        set(v) = sp.edit().putString("volumeLock", v).apply()
+
     var weatherAt: Long
         get() = sp.getLong("weatherAt", 0)
         set(v) = sp.edit().putLong("weatherAt", v).apply()
+
+    /** The way of passing buttons that worked for the player [pkg], if it was not the usual one (see Music). */
+    fun musicWay(pkg: String): String? = sp.getString("way_$pkg", null)
+
+    fun setMusicWay(pkg: String, way: String) = sp.edit().putString("way_$pkg", way).apply()
 
     fun slot(key: String): Slot =
         sp.getString("slot_$key", null)?.let(Slot::decode) ?: DEFAULT_SLOTS.getValue(key)
@@ -121,6 +131,9 @@ class Prefs(ctx: Context) {
 
     /** What a tap on the fixed tile [key] opens (an Actions string). */
     fun action(key: String): String = sp.getString("act_$key", null) ?: DEFAULT_ACTIONS.getValue(key)
+
+    /** The player to open when nothing plays, if the user has picked one. */
+    val chosenPlayer: String? get() = sp.getString("act_music_app", null)?.takeIf { it.startsWith("app:") }
 
     fun setAction(key: String, action: String) = sp.edit().putString("act_$key", action).apply()
 
@@ -158,11 +171,13 @@ class Prefs(ctx: Context) {
             "clock" to "Hodiny", "date" to "Datum", "weather" to "Počasí",
             "network" to "Síť", "battery" to "Baterie", "profile" to "Profil (dlaždice s pozdravem)",
             "search" to "Hledání – celý řádek", "mic" to "Hledání – mikrofon", "lens" to "Hledání – pravé tlačítko",
+            "music_app" to "Přehrávač – aplikace, když nic nehraje",
         )
         val DEFAULT_ACTIONS = mapOf(
             "clock" to "builtin:alarms", "date" to "builtin:calendar", "weather" to "builtin:weather",
             "network" to "builtin:network", "battery" to "builtin:battery", "profile" to "builtin:system_settings",
             "search" to "builtin:browser", "mic" to "builtin:voice", "lens" to "builtin:lens",
+            "music_app" to "app:" + Music.APPLE_MUSIC,
         )
         /** Tiles of the search bar: they also have an icon that can be changed. */
         val ICON_TILES = listOf("search", "mic", "lens")

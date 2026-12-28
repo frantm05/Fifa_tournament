@@ -57,8 +57,8 @@ class WidgetShotTest {
         Prefs(ctx).apply { clarity = 30; tone = 6; autoPlace = true; tempUnit = "C"; backdrop = ""; systemClock = false; accent = Prefs.DEFAULT_ACCENT; name = "MATTHEW"; city = "Praha"; lat = 50.08f; lon = 14.43f; temp = 0.4f; weatherCode = 3 }
     }
 
-    /** The shopping list is as tall as two of the others. */
-    private fun heightOf(kind: Kind) = if (kind == Kind.SHOPPING) 2 * h + 60 else h
+    /** The shopping list and the player are as tall as two of the others. */
+    private fun heightOf(kind: Kind) = if (kind.tall) 2 * h + 60 else h
 
     private fun render(kind: Kind, cal: Cal?, now: Date = Date(NOON)): Bitmap {
         val h = heightOf(kind)
@@ -83,9 +83,9 @@ class WidgetShotTest {
         val home = BitmapFactory.decodeFile(File(ctx.filesDir, "wall.jpg").path).copy(Bitmap.Config.ARGB_8888, true)
         val canvas = Canvas(home)
         Kind.values().forEachIndexed { i, kind ->
-            if (kind == Kind.SHOPPING) canvas.drawBitmap(BitmapFactory.decodeFile(File(ctx.filesDir, "wall.jpg").path), 0f, 0f, null)   // on a page of its own
+            if (kind.tall) canvas.drawBitmap(BitmapFactory.decodeFile(File(ctx.filesDir, "wall.jpg").path), 0f, 0f, null)   // on a page of its own
             val h = heightOf(kind)
-            val cal = Cal((screen.x - w) / 2, 330 + i % 3 * (h + 60), w, h, 0, 0)
+            val cal = Cal((screen.x - w) / 2, 330 + (if (kind.tall) 0 else i) * (h + 60), w, h, 0, 0)
             val shot = render(kind, cal)
             assertEquals(w, shot.width)
             canvas.drawBitmap(shot, cal.x.toFloat(), cal.y.toFloat(), null)
@@ -99,6 +99,10 @@ class WidgetShotTest {
         Shopping.add(ctx, "Mléko 2 l, Chléb, Vejce 10 ks, Kuřecí prsa 500 g, Toaletní papír, Máslo, Banány 6 ks")
         Shopping.items(ctx).takeLast(2).forEach { Shopping.toggle(ctx, it.id) }
         Shopping.settle(ctx)
+        val sound = ctx.getSystemService(android.media.AudioManager::class.java)
+        sound.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, 10, 0)
+        val cover = File("src/debug/assets/demo_cover.png").takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) } ?: FakePlayer.sleeve()
+        FakePlayer(ctx).song("Night Drive", "Nova Signal", cover = cover).plays()
         home(Wallpaper.sample(ctx), "preview")
     }
 
@@ -237,7 +241,7 @@ class WidgetShotTest {
         prefs.setAction("search", "builtin:search")
         assertEquals("google_fill", Actions.iconFor(prefs, "search"))
         prefs.setAction("search", "builtin:browser")
-        assertTrue(Actions.BUILTINS.keys.containsAll(Prefs.DEFAULT_ACTIONS.values))
+        assertTrue(Actions.BUILTINS.keys.containsAll(Prefs.DEFAULT_ACTIONS.values.filter { it.startsWith("builtin:") }))
     }
 
     @Test fun searchOpensTheBrowserThatIsSetAsDefault() {

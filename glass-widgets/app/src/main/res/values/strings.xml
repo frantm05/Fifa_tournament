@@ -5,5 +5,9 @@
     <string name="widget_info">Glass · síť, baterie, profil</string>
     <string name="widget_dock">Glass · dock a hledání</string>
     <string name="widget_shopping">Glass · nákupní seznam</string>
+    <string name="widget_music">Glass · přehrávač hudby</string>
     <string name="shopping_panel">Nákupní seznam</string>
+    <string name="music_panel">Přehrávač hudby</string>
+    <string name="music_listener">Glass Widgets – přehrávač hudby</string>
+    <string name="volume_channel">Změna hlasitosti z widgetu</string>
 </resources>

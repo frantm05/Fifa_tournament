@@ -1,6 +1,7 @@
 package dev.glass.widgets.core
 
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /** A rectangle in widget pixels. Pure Kotlin so the layouts can be unit-tested off-device. */
 data class Box(val x: Float, val y: Float, val w: Float, val h: Float) {
@@ -147,6 +148,59 @@ class ShoppingLayout(w: Float, h: Float, dp: Float) {
         val pw = (listTile.w - 2 * margin - gapY) / 2
         val ph = min((space - (rows - 1) * gapY) / rows, 60f * dp)
         (0 until rows * 2).map { i -> Box(listTile.x + margin + (i % 2) * (pw + gapY), top + (i / 2) * (ph + gapY), pw, ph) }
+    }
+}
+
+/**
+ * The music player: a round record between four small discs, a pill with the title and the
+ * transport buttons. Everything is drawn in [u]nits of 1/1134 of the usual height, which are
+ * also the units of tools/make_rings.py; a wider widget only moves the outer discs apart.
+ */
+class RecordLayout(w: Float, h: Float, dp: Float) {
+    private val full = Box(0f, 0f, w, h).inset(INSET_DP * dp)
+    val u = min(full.h / 1134f, full.w / 1052f)
+    val inner = (1134f * u).let { Box(full.x, full.y + (full.h - it) / 2, full.w, it) }
+    val gap = 39f * u
+    /** All small discs share one size. */
+    val d = 200f * u
+
+    val dial = Box(inner.cx - 346f * u, inner.y, 692f * u, 692f * u)
+    /** The bed of the cover; the ring of dots that shows the position runs around it. */
+    val cover = Box.centered(dial.cx, dial.cy, 566f * u)
+    val app = Box(inner.x, dial.y, d, d)
+    val output = Box(inner.x, dial.bottom - d, d, d)
+    val louder = Box(inner.right - d, dial.y, d, d)
+    val quieter = Box(inner.right - d, dial.bottom - d, d, d)
+    /** The strip with the beads of the volume, beside the record. */
+    val volume = Box(dial.cx + 394f * u, dial.cy - 114f * u, 48f * u, 228f * u)
+
+    val title = Box(inner.x, dial.bottom + gap, inner.w, 164f * u)
+    val prev = Box(inner.x, title.bottom + gap, d, d)
+    val next = Box(inner.right - d, prev.y, d, d)
+    val play = Box(prev.right + gap, prev.y, next.x - prev.right - 2 * gap, d)
+
+    companion object {
+        /** Dots around the cover, and the radius of their ring in units. */
+        const val DOTS = 60
+        const val RING_R = 315f
+        /** Beads of the volume, the radius of the arc they lie on and how far it reaches up and down. */
+        const val BEADS = 9
+        const val BEADS_R = 424f
+        const val SPREAD = 13f
+    }
+}
+
+/** The volume as [RecordLayout.BEADS] beads. */
+object Loudness {
+    /** How many beads are lit at [level] of [max]; only silence shows none. */
+    fun beads(level: Int, max: Int): Int =
+        if (level <= 0 || max <= 0) 0 else (level.toFloat() * RecordLayout.BEADS / max).roundToInt().coerceIn(1, RecordLayout.BEADS)
+
+    /** The level one bead [up] or down from [level]. Phones have 15 to 150 steps, so one step may not show. */
+    fun step(level: Int, max: Int, up: Boolean): Int {
+        val now = beads(level, max)
+        return if (up) (level + 1..max).firstOrNull { beads(it, max) > now } ?: max
+        else (level - 1 downTo 0).firstOrNull { beads(it, max) < now } ?: 0
     }
 }
 

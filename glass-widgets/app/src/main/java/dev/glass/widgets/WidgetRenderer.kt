@@ -20,6 +20,7 @@ import dev.glass.widgets.core.Box
 import dev.glass.widgets.core.ClockLayout
 import dev.glass.widgets.core.DockLayout
 import dev.glass.widgets.core.InfoLayout
+import dev.glass.widgets.core.RecordLayout
 import dev.glass.widgets.core.Shape
 import dev.glass.widgets.core.ShoppingLayout
 import dev.glass.widgets.core.WeatherCodes
@@ -30,7 +31,12 @@ import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
-enum class Kind { CLOCK, INFO, DOCK, SHOPPING }
+enum class Kind {
+    CLOCK, INFO, DOCK, SHOPPING, MUSIC;
+
+    /** Four rows of the home screen instead of two. */
+    val tall get() = this == SHOPPING || this == MUSIC
+}
 
 /**
  * One tappable part of a widget. Each piece becomes its own view, so a press lights up
@@ -42,6 +48,10 @@ class Piece(
     val shadow: (Painter.() -> Unit)? = null,
     /** true if the piece is mostly white, so its pressed veil has to darken instead of lighten. */
     val light: Boolean = false,
+    /** What the picture depends on besides its place and the look of the glass; null to paint it anew every time. */
+    val same: Any? = null,
+    /** What a screen reader says, if it is not simply what the piece opens. */
+    val says: String? = null,
     val draw: Painter.() -> Unit,
 ) {
     /** The whole pixels the piece touches: the bounds of its view inside the widget. */
@@ -79,15 +89,19 @@ object WidgetRenderer {
         val prefs = Prefs(ctx)
         val painter = Painter(ctx, prefs, cal?.let { Point(it.x, it.y) })
         val shopping = if (kind == Kind.SHOPPING) ShoppingView(ctx, ShoppingLayout(w.toFloat(), h.toFloat(), painter.dp)) else null
-        val pieces = shopping?.pieces() ?: pieces(ctx, kind, prefs, w, h, now)
+        val music = if (kind == Kind.MUSIC) MusicView(ctx, RecordLayout(w.toFloat(), h.toFloat(), painter.dp)) else null
+        val pieces = shopping?.pieces() ?: music?.pieces() ?: pieces(ctx, kind, prefs, w, h, now)
+        if (interactive) music?.remember()
 
         if (cal == null) {
             val rv = RemoteViews(ctx.packageName, R.layout.widget)
             rv.setImageViewBitmap(R.id.bg, painter.layer(0, 0, w, h) {
                 pieces.forEach { it.shadow?.invoke(painter) }
                 shopping?.drawBase(painter)
+                music?.drawBase(painter)
                 pieces.forEach { it.draw(painter) }
                 shopping?.drawRows(painter)
+                music?.drawLights(painter)
                 if (interactive) painter.hint("TAP TO ALIGN GLASS", w / 2f, h - 15f * painter.dp, 9f * painter.dp)
             })
             if (kind == Kind.CLOCK && prefs.systemClock) placeSystemClocks(rv, ClockLayout(w.toFloat(), h.toFloat(), painter.dp))
@@ -100,21 +114,29 @@ object WidgetRenderer {
             Kind.INFO -> R.layout.widget_info
             Kind.DOCK -> R.layout.widget_dock
             Kind.SHOPPING -> R.layout.widget_shopping
+            Kind.MUSIC -> R.layout.widget_music
         })
         var used = 0L
         fun show(viewId: Int, picture: Bitmap) { used += picture.byteCount; rv.setImageViewBitmap(viewId, picture) }
+        // Pictures that did not change since the last time are not painted again.
+        val look = listOf(cal, prefs.clarity, prefs.blur, prefs.tone, prefs.accent, Wallpaper.stamp(ctx), painter.dp)
+        fun paint(name: String, same: Any?, picture: () -> Bitmap) =
+            if (same == null || !interactive) picture() else MusicView.kept(name, look + same, picture)
         show(R.id.bg, shopping?.base(painter, prefs, cal, pieces, keep = interactive)
-            ?: painter.layer(0, 0, w, h) { pieces.forEach { it.shadow?.invoke(painter) } })
+            ?: paint("bg", if (music != null) "bg" else null) {
+                painter.layer(0, 0, w, h) { pieces.forEach { it.shadow?.invoke(painter) }; music?.drawBase(painter) }
+            })
         pieces.forEachIndexed { i, piece ->
             val viewId = FRAME_IDS[i]
             val b = piece.bounds
-            show(PICTURE_IDS[i], painter.layer(b.left, b.top, b.width(), b.height()) { piece.draw(painter) })
+            show(PICTURE_IDS[i], paint(piece.key, piece.same) { painter.layer(b.left, b.top, b.width(), b.height()) { piece.draw(painter) } })
             place(rv, viewId, b.left, b.top, b.width(), b.height())
             rv.setColorStateList(VEIL_IDS[i], "setBackgroundTintList",
                 ColorStateList.valueOf(if (piece.light) VEIL_ON_LIGHT else VEIL_ON_DARK))
-            rv.setContentDescription(viewId, Actions.describe(ctx, prefs, piece.key))
+            rv.setContentDescription(viewId, piece.says ?: Actions.describe(ctx, prefs, piece.key))
             if (interactive) rv.setOnClickPendingIntent(viewId,
-                if (piece.key.startsWith(ShoppingView.AGAIN)) ShoppingView.addAgain(ctx, piece.key) else tap(ctx, id, piece.key))
+                if (piece.key.startsWith(ShoppingView.AGAIN)) ShoppingView.addAgain(ctx, piece.key)
+                else music?.tap(id, piece.key) ?: tap(ctx, id, piece.key))
             rv.setViewVisibility(viewId, View.VISIBLE)
         }
         if (shopping != null) {
@@ -122,6 +144,10 @@ object WidgetRenderer {
             for (i in pieces.size until FRAME_IDS.size) rv.setViewVisibility(FRAME_IDS[i], View.GONE)
             place(rv, R.id.shop_box, ShoppingLayout(w.toFloat(), h.toFloat(), painter.dp).listTile)
             shopping.fillList(rv, painter, used, interactive)
+        }
+        if (music != null) {
+            place(rv, R.id.music_volume, RecordLayout(w.toFloat(), h.toFloat(), painter.dp).volume)
+            music.setLights(rv)
         }
         if (kind == Kind.CLOCK && prefs.systemClock) placeSystemClocks(rv, ClockLayout(w.toFloat(), h.toFloat(), painter.dp))
         return rv
@@ -171,6 +197,7 @@ object WidgetRenderer {
             Kind.INFO -> infoPieces(ctx, prefs, InfoLayout(w.toFloat(), h.toFloat(), dp))
             Kind.DOCK -> dockPieces(prefs, DockLayout(w.toFloat(), h.toFloat(), dp))
             Kind.SHOPPING -> ShoppingView(ctx, ShoppingLayout(w.toFloat(), h.toFloat(), dp)).pieces()
+            Kind.MUSIC -> MusicView(ctx, RecordLayout(w.toFloat(), h.toFloat(), dp)).pieces()
         }
     }
 

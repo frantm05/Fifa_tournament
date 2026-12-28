@@ -1,0 +1,304 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/make_rings.py. The level is the number of lit dots; the last one is larger. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android" android:paddingMode="stack">
+    <item><inset android:insetLeft="48.320%" android:insetTop="2.800%" android:insetRight="48.320%" android:insetBottom="93.840%"><level-list>
+        <item android:drawable="@android:color/transparent" android:maxLevel="0" />
+        <item android:maxLevel="1"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+        <item android:maxLevel="60"><inset android:inset="17.742%"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></inset></item>
+    </level-list></inset></item>
+    <item><inset android:insetLeft="53.078%" android:insetTop="3.049%" android:insetRight="43.562%" android:insetBottom="93.591%"><level-list>
+        <item android:drawable="@android:color/transparent" android:maxLevel="1" />
+        <item android:maxLevel="2"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+        <item android:maxLevel="60"><inset android:inset="17.742%"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></inset></item>
+    </level-list></inset></item>
+    <item><inset android:insetLeft="57.784%" android:insetTop="3.795%" android:insetRight="38.856%" android:insetBottom="92.846%"><level-list>
+        <item android:drawable="@android:color/transparent" android:maxLevel="2" />
+        <item android:maxLevel="3"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+        <item android:maxLevel="60"><inset android:inset="17.742%"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></inset></item>
+    </level-list></inset></item>
+    <item><inset android:insetLeft="62.387%" android:insetTop="5.028%" android:insetRight="34.254%" android:insetBottom="91.612%"><level-list>
+        <item android:drawable="@android:color/transparent" android:maxLevel="3" />
+        <item android:maxLevel="4"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+        <item android:maxLevel="60"><inset android:inset="17.742%"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></inset></item>
+    </level-list></inset></item>
+    <item><inset android:insetLeft="66.835%" android:insetTop="6.735%" android:insetRight="29.805%" android:insetBottom="89.905%"><level-list>
+        <item android:drawable="@android:color/transparent" android:maxLevel="4" />
+        <item android:maxLevel="5"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+        <item android:maxLevel="60"><inset android:inset="17.742%"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></inset></item>
+    </level-list></inset></item>
+    <item><inset android:insetLeft="71.080%" android:insetTop="8.898%" android:insetRight="25.560%" android:insetBottom="87.742%"><level-list>
+        <item android:drawable="@android:color/transparent" android:maxLevel="5" />
+        <item android:maxLevel="6"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+        <item android:maxLevel="60"><inset android:inset="17.742%"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></inset></item>
+    </level-list></inset></item>
+    <item><inset android:insetLeft="75.076%" android:insetTop="11.493%" android:insetRight="21.564%" android:insetBottom="85.147%"><level-list>
+        <item android:drawable="@android:color/transparent" android:maxLevel="6" />
+        <item android:maxLevel="7"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+        <item android:maxLevel="60"><inset android:inset="17.742%"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></inset></item>
+    </level-list></inset></item>
+    <item><inset android:insetLeft="78.779%" android:insetTop="14.492%" android:insetRight="17.861%" android:insetBottom="82.148%"><level-list>
+        <item android:drawable="@android:color/transparent" android:maxLevel="7" />
+        <item android:maxLevel="8"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+        <item android:maxLevel="60"><inset android:inset="17.742%"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></inset></item>
+    </level-list></inset></item>
+    <item><inset android:insetLeft="82.148%" android:insetTop="17.861%" android:insetRight="14.492%" android:insetBottom="78.779%"><level-list>
+        <item android:drawable="@android:color/transparent" android:maxLevel="8" />
+        <item android:maxLevel="9"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+        <item android:maxLevel="60"><inset android:inset="17.742%"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></inset></item>
+    </level-list></inset></item>
+    <item><inset android:insetLeft="85.147%" android:insetTop="21.564%" android:insetRight="11.493%" android:insetBottom="75.076%"><level-list>
+        <item android:drawable="@android:color/transparent" android:maxLevel="9" />
+        <item android:maxLevel="10"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+        <item android:maxLevel="60"><inset android:inset="17.742%"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></inset></item>
+    </level-list></inset></item>
+    <item><inset android:insetLeft="87.742%" android:insetTop="25.560%" android:insetRight="8.898%" android:insetBottom="71.080%"><level-list>
+        <item android:drawable="@android:color/transparent" android:maxLevel="10" />
+        <item android:maxLevel="11"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+        <item android:maxLevel="60"><inset android:inset="17.742%"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></inset></item>
+    </level-list></inset></item>
+    <item><inset android:insetLeft="89.905%" android:insetTop="29.805%" android:insetRight="6.735%" android:insetBottom="66.835%"><level-list>
+        <item android:drawable="@android:color/transparent" android:maxLevel="11" />
+        <item android:maxLevel="12"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+        <item android:maxLevel="60"><inset android:inset="17.742%"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></inset></item>
+    </level-list></inset></item>
+    <item><inset android:insetLeft="91.612%" android:insetTop="34.254%" android:insetRight="5.028%" android:insetBottom="62.387%"><level-list>
+        <item android:drawable="@android:color/transparent" android:maxLevel="12" />
+        <item android:maxLevel="13"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+        <item android:maxLevel="60"><inset android:inset="17.742%"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></inset></item>
+    </level-list></inset></item>
+    <item><inset android:insetLeft="92.846%" android:insetTop="38.856%" android:insetRight="3.795%" android:insetBottom="57.784%"><level-list>
+        <item android:drawable="@android:color/transparent" android:maxLevel="13" />
+        <item android:maxLevel="14"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+        <item android:maxLevel="60"><inset android:inset="17.742%"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></inset></item>
+    </level-list></inset></item>
+    <item><inset android:insetLeft="93.591%" android:insetTop="43.562%" android:insetRight="3.049%" android:insetBottom="53.078%"><level-list>
+        <item android:drawable="@android:color/transparent" android:maxLevel="14" />
+        <item android:maxLevel="15"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+        <item android:maxLevel="60"><inset android:inset="17.742%"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></inset></item>
+    </level-list></inset></item>
+    <item><inset android:insetLeft="93.840%" android:insetTop="48.320%" android:insetRight="2.800%" android:insetBottom="48.320%"><level-list>
+        <item android:drawable="@android:color/transparent" android:maxLevel="15" />
+        <item android:maxLevel="16"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+        <item android:maxLevel="60"><inset android:inset="17.742%"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></inset></item>
+    </level-list></inset></item>
+    <item><inset android:insetLeft="93.591%" android:insetTop="53.078%" android:insetRight="3.049%" android:insetBottom="43.562%"><level-list>
+        <item android:drawable="@android:color/transparent" android:maxLevel="16" />
+        <item android:maxLevel="17"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+        <item android:maxLevel="60"><inset android:inset="17.742%"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></inset></item>
+    </level-list></inset></item>
+    <item><inset android:insetLeft="92.846%" android:insetTop="57.784%" android:insetRight="3.795%" android:insetBottom="38.856%"><level-list>
+        <item android:drawable="@android:color/transparent" android:maxLevel="17" />
+        <item android:maxLevel="18"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+        <item android:maxLevel="60"><inset android:inset="17.742%"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></inset></item>
+    </level-list></inset></item>
+    <item><inset android:insetLeft="91.612%" android:insetTop="62.387%" android:insetRight="5.028%" android:insetBottom="34.254%"><level-list>
+        <item android:drawable="@android:color/transparent" android:maxLevel="18" />
+        <item android:maxLevel="19"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+        <item android:maxLevel="60"><inset android:inset="17.742%"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></inset></item>
+    </level-list></inset></item>
+    <item><inset android:insetLeft="89.905%" android:insetTop="66.835%" android:insetRight="6.735%" android:insetBottom="29.805%"><level-list>
+        <item android:drawable="@android:color/transparent" android:maxLevel="19" />
+        <item android:maxLevel="20"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+        <item android:maxLevel="60"><inset android:inset="17.742%"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></inset></item>
+    </level-list></inset></item>
+    <item><inset android:insetLeft="87.742%" android:insetTop="71.080%" android:insetRight="8.898%" android:insetBottom="25.560%"><level-list>
+        <item android:drawable="@android:color/transparent" android:maxLevel="20" />
+        <item android:maxLevel="21"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+        <item android:maxLevel="60"><inset android:inset="17.742%"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></inset></item>
+    </level-list></inset></item>
+    <item><inset android:insetLeft="85.147%" android:insetTop="75.076%" android:insetRight="11.493%" android:insetBottom="21.564%"><level-list>
+        <item android:drawable="@android:color/transparent" android:maxLevel="21" />
+        <item android:maxLevel="22"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+        <item android:maxLevel="60"><inset android:inset="17.742%"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></inset></item>
+    </level-list></inset></item>
+    <item><inset android:insetLeft="82.148%" android:insetTop="78.779%" android:insetRight="14.492%" android:insetBottom="17.861%"><level-list>
+        <item android:drawable="@android:color/transparent" android:maxLevel="22" />
+        <item android:maxLevel="23"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+        <item android:maxLevel="60"><inset android:inset="17.742%"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></inset></item>
+    </level-list></inset></item>
+    <item><inset android:insetLeft="78.779%" android:insetTop="82.148%" android:insetRight="17.861%" android:insetBottom="14.492%"><level-list>
+        <item android:drawable="@android:color/transparent" android:maxLevel="23" />
+        <item android:maxLevel="24"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+        <item android:maxLevel="60"><inset android:inset="17.742%"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></inset></item>
+    </level-list></inset></item>
+    <item><inset android:insetLeft="75.076%" android:insetTop="85.147%" android:insetRight="21.564%" android:insetBottom="11.493%"><level-list>
+        <item android:drawable="@android:color/transparent" android:maxLevel="24" />
+        <item android:maxLevel="25"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+        <item android:maxLevel="60"><inset android:inset="17.742%"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></inset></item>
+    </level-list></inset></item>
+    <item><inset android:insetLeft="71.080%" android:insetTop="87.742%" android:insetRight="25.560%" android:insetBottom="8.898%"><level-list>
+        <item android:drawable="@android:color/transparent" android:maxLevel="25" />
+        <item android:maxLevel="26"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+        <item android:maxLevel="60"><inset android:inset="17.742%"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></inset></item>
+    </level-list></inset></item>
+    <item><inset android:insetLeft="66.835%" android:insetTop="89.905%" android:insetRight="29.805%" android:insetBottom="6.735%"><level-list>
+        <item android:drawable="@android:color/transparent" android:maxLevel="26" />
+        <item android:maxLevel="27"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+        <item android:maxLevel="60"><inset android:inset="17.742%"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></inset></item>
+    </level-list></inset></item>
+    <item><inset android:insetLeft="62.387%" android:insetTop="91.612%" android:insetRight="34.254%" android:insetBottom="5.028%"><level-list>
+        <item android:drawable="@android:color/transparent" android:maxLevel="27" />
+        <item android:maxLevel="28"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+        <item android:maxLevel="60"><inset android:inset="17.742%"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></inset></item>
+    </level-list></inset></item>
+    <item><inset android:insetLeft="57.784%" android:insetTop="92.846%" android:insetRight="38.856%" android:insetBottom="3.795%"><level-list>
+        <item android:drawable="@android:color/transparent" android:maxLevel="28" />
+        <item android:maxLevel="29"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+        <item android:maxLevel="60"><inset android:inset="17.742%"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></inset></item>
+    </level-list></inset></item>
+    <item><inset android:insetLeft="53.078%" android:insetTop="93.591%" android:insetRight="43.562%" android:insetBottom="3.049%"><level-list>
+        <item android:drawable="@android:color/transparent" android:maxLevel="29" />
+        <item android:maxLevel="30"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+        <item android:maxLevel="60"><inset android:inset="17.742%"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></inset></item>
+    </level-list></inset></item>
+    <item><inset android:insetLeft="48.320%" android:insetTop="93.840%" android:insetRight="48.320%" android:insetBottom="2.800%"><level-list>
+        <item android:drawable="@android:color/transparent" android:maxLevel="30" />
+        <item android:maxLevel="31"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+        <item android:maxLevel="60"><inset android:inset="17.742%"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></inset></item>
+    </level-list></inset></item>
+    <item><inset android:insetLeft="43.562%" android:insetTop="93.591%" android:insetRight="53.078%" android:insetBottom="3.049%"><level-list>
+        <item android:drawable="@android:color/transparent" android:maxLevel="31" />
+        <item android:maxLevel="32"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+        <item android:maxLevel="60"><inset android:inset="17.742%"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></inset></item>
+    </level-list></inset></item>
+    <item><inset android:insetLeft="38.856%" android:insetTop="92.846%" android:insetRight="57.784%" android:insetBottom="3.795%"><level-list>
+        <item android:drawable="@android:color/transparent" android:maxLevel="32" />
+        <item android:maxLevel="33"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+        <item android:maxLevel="60"><inset android:inset="17.742%"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></inset></item>
+    </level-list></inset></item>
+    <item><inset android:insetLeft="34.254%" android:insetTop="91.612%" android:insetRight="62.387%" android:insetBottom="5.028%"><level-list>
+        <item android:drawable="@android:color/transparent" android:maxLevel="33" />
+        <item android:maxLevel="34"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+        <item android:maxLevel="60"><inset android:inset="17.742%"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></inset></item>
+    </level-list></inset></item>
+    <item><inset android:insetLeft="29.805%" android:insetTop="89.905%" android:insetRight="66.835%" android:insetBottom="6.735%"><level-list>
+        <item android:drawable="@android:color/transparent" android:maxLevel="34" />
+        <item android:maxLevel="35"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+        <item android:maxLevel="60"><inset android:inset="17.742%"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></inset></item>
+    </level-list></inset></item>
+    <item><inset android:insetLeft="25.560%" android:insetTop="87.742%" android:insetRight="71.080%" android:insetBottom="8.898%"><level-list>
+        <item android:drawable="@android:color/transparent" android:maxLevel="35" />
+        <item android:maxLevel="36"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+        <item android:maxLevel="60"><inset android:inset="17.742%"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></inset></item>
+    </level-list></inset></item>
+    <item><inset android:insetLeft="21.564%" android:insetTop="85.147%" android:insetRight="75.076%" android:insetBottom="11.493%"><level-list>
+        <item android:drawable="@android:color/transparent" android:maxLevel="36" />
+        <item android:maxLevel="37"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+        <item android:maxLevel="60"><inset android:inset="17.742%"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></inset></item>
+    </level-list></inset></item>
+    <item><inset android:insetLeft="17.861%" android:insetTop="82.148%" android:insetRight="78.779%" android:insetBottom="14.492%"><level-list>
+        <item android:drawable="@android:color/transparent" android:maxLevel="37" />
+        <item android:maxLevel="38"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+        <item android:maxLevel="60"><inset android:inset="17.742%"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></inset></item>
+    </level-list></inset></item>
+    <item><inset android:insetLeft="14.492%" android:insetTop="78.779%" android:insetRight="82.148%" android:insetBottom="17.861%"><level-list>
+        <item android:drawable="@android:color/transparent" android:maxLevel="38" />
+        <item android:maxLevel="39"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+        <item android:maxLevel="60"><inset android:inset="17.742%"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></inset></item>
+    </level-list></inset></item>
+    <item><inset android:insetLeft="11.493%" android:insetTop="75.076%" android:insetRight="85.147%" android:insetBottom="21.564%"><level-list>
+        <item android:drawable="@android:color/transparent" android:maxLevel="39" />
+        <item android:maxLevel="40"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+        <item android:maxLevel="60"><inset android:inset="17.742%"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></inset></item>
+    </level-list></inset></item>
+    <item><inset android:insetLeft="8.898%" android:insetTop="71.080%" android:insetRight="87.742%" android:insetBottom="25.560%"><level-list>
+        <item android:drawable="@android:color/transparent" android:maxLevel="40" />
+        <item android:maxLevel="41"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+        <item android:maxLevel="60"><inset android:inset="17.742%"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></inset></item>
+    </level-list></inset></item>
+    <item><inset android:insetLeft="6.735%" android:insetTop="66.835%" android:insetRight="89.905%" android:insetBottom="29.805%"><level-list>
+        <item android:drawable="@android:color/transparent" android:maxLevel="41" />
+        <item android:maxLevel="42"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+        <item android:maxLevel="60"><inset android:inset="17.742%"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></inset></item>
+    </level-list></inset></item>
+    <item><inset android:insetLeft="5.028%" android:insetTop="62.387%" android:insetRight="91.612%" android:insetBottom="34.254%"><level-list>
+        <item android:drawable="@android:color/transparent" android:maxLevel="42" />
+        <item android:maxLevel="43"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+        <item android:maxLevel="60"><inset android:inset="17.742%"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></inset></item>
+    </level-list></inset></item>
+    <item><inset android:insetLeft="3.795%" android:insetTop="57.784%" android:insetRight="92.846%" android:insetBottom="38.856%"><level-list>
+        <item android:drawable="@android:color/transparent" android:maxLevel="43" />
+        <item android:maxLevel="44"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+        <item android:maxLevel="60"><inset android:inset="17.742%"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></inset></item>
+    </level-list></inset></item>
+    <item><inset android:insetLeft="3.049%" android:insetTop="53.078%" android:insetRight="93.591%" android:insetBottom="43.562%"><level-list>
+        <item android:drawable="@android:color/transparent" android:maxLevel="44" />
+        <item android:maxLevel="45"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+        <item android:maxLevel="60"><inset android:inset="17.742%"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></inset></item>
+    </level-list></inset></item>
+    <item><inset android:insetLeft="2.800%" android:insetTop="48.320%" android:insetRight="93.840%" android:insetBottom="48.320%"><level-list>
+        <item android:drawable="@android:color/transparent" android:maxLevel="45" />
+        <item android:maxLevel="46"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+        <item android:maxLevel="60"><inset android:inset="17.742%"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></inset></item>
+    </level-list></inset></item>
+    <item><inset android:insetLeft="3.049%" android:insetTop="43.562%" android:insetRight="93.591%" android:insetBottom="53.078%"><level-list>
+        <item android:drawable="@android:color/transparent" android:maxLevel="46" />
+        <item android:maxLevel="47"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+        <item android:maxLevel="60"><inset android:inset="17.742%"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></inset></item>
+    </level-list></inset></item>
+    <item><inset android:insetLeft="3.795%" android:insetTop="38.856%" android:insetRight="92.846%" android:insetBottom="57.784%"><level-list>
+        <item android:drawable="@android:color/transparent" android:maxLevel="47" />
+        <item android:maxLevel="48"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+        <item android:maxLevel="60"><inset android:inset="17.742%"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></inset></item>
+    </level-list></inset></item>
+    <item><inset android:insetLeft="5.028%" android:insetTop="34.254%" android:insetRight="91.612%" android:insetBottom="62.387%"><level-list>
+        <item android:drawable="@android:color/transparent" android:maxLevel="48" />
+        <item android:maxLevel="49"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+        <item android:maxLevel="60"><inset android:inset="17.742%"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></inset></item>
+    </level-list></inset></item>
+    <item><inset android:insetLeft="6.735%" android:insetTop="29.805%" android:insetRight="89.905%" android:insetBottom="66.835%"><level-list>
+        <item android:drawable="@android:color/transparent" android:maxLevel="49" />
+        <item android:maxLevel="50"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+        <item android:maxLevel="60"><inset android:inset="17.742%"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></inset></item>
+    </level-list></inset></item>
+    <item><inset android:insetLeft="8.898%" android:insetTop="25.560%" android:insetRight="87.742%" android:insetBottom="71.080%"><level-list>
+        <item android:drawable="@android:color/transparent" android:maxLevel="50" />
+        <item android:maxLevel="51"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+        <item android:maxLevel="60"><inset android:inset="17.742%"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></inset></item>
+    </level-list></inset></item>
+    <item><inset android:insetLeft="11.493%" android:insetTop="21.564%" android:insetRight="85.147%" android:insetBottom="75.076%"><level-list>
+        <item android:drawable="@android:color/transparent" android:maxLevel="51" />
+        <item android:maxLevel="52"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+        <item android:maxLevel="60"><inset android:inset="17.742%"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></inset></item>
+    </level-list></inset></item>
+    <item><inset android:insetLeft="14.492%" android:insetTop="17.861%" android:insetRight="82.148%" android:insetBottom="78.779%"><level-list>
+        <item android:drawable="@android:color/transparent" android:maxLevel="52" />
+        <item android:maxLevel="53"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+        <item android:maxLevel="60"><inset android:inset="17.742%"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></inset></item>
+    </level-list></inset></item>
+    <item><inset android:insetLeft="17.861%" android:insetTop="14.492%" android:insetRight="78.779%" android:insetBottom="82.148%"><level-list>
+        <item android:drawable="@android:color/transparent" android:maxLevel="53" />
+        <item android:maxLevel="54"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+        <item android:maxLevel="60"><inset android:inset="17.742%"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></inset></item>
+    </level-list></inset></item>
+    <item><inset android:insetLeft="21.564%" android:insetTop="11.493%" android:insetRight="75.076%" android:insetBottom="85.147%"><level-list>
+        <item android:drawable="@android:color/transparent" android:maxLevel="54" />
+        <item android:maxLevel="55"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+        <item android:maxLevel="60"><inset android:inset="17.742%"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></inset></item>
+    </level-list></inset></item>
+    <item><inset android:insetLeft="25.560%" android:insetTop="8.898%" android:insetRight="71.080%" android:insetBottom="87.742%"><level-list>
+        <item android:drawable="@android:color/transparent" android:maxLevel="55" />
+        <item android:maxLevel="56"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+        <item android:maxLevel="60"><inset android:inset="17.742%"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></inset></item>
+    </level-list></inset></item>
+    <item><inset android:insetLeft="29.805%" android:insetTop="6.735%" android:insetRight="66.835%" android:insetBottom="89.905%"><level-list>
+        <item android:drawable="@android:color/transparent" android:maxLevel="56" />
+        <item android:maxLevel="57"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+        <item android:maxLevel="60"><inset android:inset="17.742%"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></inset></item>
+    </level-list></inset></item>
+    <item><inset android:insetLeft="34.254%" android:insetTop="5.028%" android:insetRight="62.387%" android:insetBottom="91.612%"><level-list>
+        <item android:drawable="@android:color/transparent" android:maxLevel="57" />
+        <item android:maxLevel="58"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+        <item android:maxLevel="60"><inset android:inset="17.742%"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></inset></item>
+    </level-list></inset></item>
+    <item><inset android:insetLeft="38.856%" android:insetTop="3.795%" android:insetRight="57.784%" android:insetBottom="92.846%"><level-list>
+        <item android:drawable="@android:color/transparent" android:maxLevel="58" />
+        <item android:maxLevel="59"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+        <item android:maxLevel="60"><inset android:inset="17.742%"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></inset></item>
+    </level-list></inset></item>
+    <item><inset android:insetLeft="43.562%" android:insetTop="3.049%" android:insetRight="53.078%" android:insetBottom="93.591%"><level-list>
+        <item android:drawable="@android:color/transparent" android:maxLevel="59" />
+        <item android:maxLevel="60"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+        <item android:maxLevel="60"><inset android:inset="17.742%"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></inset></item>
+    </level-list></inset></item>
+</layer-list>

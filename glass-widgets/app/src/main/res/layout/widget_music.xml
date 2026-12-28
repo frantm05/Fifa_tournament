@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The placed music player. Tiles work as in widget_info: e0 is the record, e1..e4 the discs around
+  it, e5 the title, e6..e8 the transport. `music_ring` and `music_volume` light their dots by level
+  (see tools/make_rings.py), so that following a song never sends a new picture to the launcher.
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:clipChildren="false">
+
+    <ImageView
+        android:id="@+id/bg"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY" />
+
+    <ImageView
+        android:id="@+id/music_volume"
+        android:layout_width="1px"
+        android:layout_height="1px"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/music_volume" />
+
+    <FrameLayout android:id="@+id/e0" style="@style/TileFrame"><ImageView android:id="@+id/i0" style="@style/Tile" /><ImageView android:id="@+id/music_ring" style="@style/Tile" android:src="@drawable/music_ring" /><ImageView android:id="@+id/h0" style="@style/Veil.Circle" /></FrameLayout>
+    <FrameLayout android:id="@+id/e1" style="@style/TileFrame"><ImageView android:id="@+id/i1" style="@style/Tile" /><ImageView android:id="@+id/h1" style="@style/Veil.Circle" /></FrameLayout>
+    <FrameLayout android:id="@+id/e2" style="@style/TileFrame"><ImageView android:id="@+id/i2" style="@style/Tile" /><ImageView android:id="@+id/h2" style="@style/Veil.Circle" /></FrameLayout>
+    <FrameLayout android:id="@+id/e3" style="@style/TileFrame"><ImageView android:id="@+id/i3" style="@style/Tile" /><ImageView android:id="@+id/h3" style="@style/Veil.Circle" /></FrameLayout>
+    <FrameLayout android:id="@+id/e4" style="@style/TileFrame"><ImageView android:id="@+id/i4" style="@style/Tile" /><ImageView android:id="@+id/h4" style="@style/Veil.Circle" /></FrameLayout>
+    <FrameLayout android:id="@+id/e5" style="@style/TileFrame"><ImageView android:id="@+id/i5" style="@style/Tile" /><ImageView android:id="@+id/h5" style="@style/Veil.Pill" /></FrameLayout>
+    <FrameLayout android:id="@+id/e6" style="@style/TileFrame"><ImageView android:id="@+id/i6" style="@style/Tile" /><ImageView android:id="@+id/h6" style="@style/Veil.Circle" /></FrameLayout>
+    <FrameLayout android:id="@+id/e7" style="@style/TileFrame"><ImageView android:id="@+id/i7" style="@style/Tile" /><ImageView android:id="@+id/h7" style="@style/Veil.Pill" /></FrameLayout>
+    <FrameLayout android:id="@+id/e8" style="@style/TileFrame"><ImageView android:id="@+id/i8" style="@style/Tile" /><ImageView android:id="@+id/h8" style="@style/Veil.Circle" /></FrameLayout>
+</FrameLayout>

@@ -11,8 +11,8 @@ android {
         applicationId = "dev.glass.widgets"
         minSdk = 31
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.3"
+        versionCode = 5
+        versionName = "1.4"
     }
     signingConfigs {
         // A fixed key committed with the project so every build installs over the last one.
@@ -38,7 +38,10 @@ android {
     testOptions {
         unitTests {
             isIncludeAndroidResources = true   // Robolectric renders the real layouts and fonts
-            all { it.systemProperty("glass.shots", layout.buildDirectory.dir("shots").get().asFile.path) }
+            all {
+                it.systemProperty("glass.shots", layout.buildDirectory.dir("shots").get().asFile.path)
+                it.maxParallelForks = 2
+            }
         }
     }
 }

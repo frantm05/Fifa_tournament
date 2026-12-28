@@ -62,11 +62,19 @@ class MainActivity : Activity() {
 
     /** The shopping list as its preview shows it. */
     private var shownItems: List<ShopItem>? = null
+    /** Whether this screen was last drawn with access to what is playing. */
+    private var shownLinked = false
+    /** The section to scroll to once it is there. */
+    private var goTo: String? = null
+    /** The user came for one section and is not to be asked about anything else. */
+    private var cameForSection = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
         if (intent.getBooleanExtra(EXTRA_ASK_LOCATION, false)) prefs.askedLocation = false
+        if (savedInstanceState == null) goTo = intent.getStringExtra(EXTRA_SECTION)
+        cameForSection = goTo != null
         content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(16.dp, 20.dp, 16.dp, 40.dp)
@@ -79,10 +87,24 @@ class MainActivity : Activity() {
         rebuild()
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        goTo = intent.getStringExtra(EXTRA_SECTION) ?: return
+        cameForSection = true
+        rebuild()
+    }
+
+    override fun onStop() {
+        cameForSection = false
+        super.onStop()
+    }
+
     override fun onResume() {
         super.onResume()
+        MusicWatch.start(this)
         // The first time the weather wants the phone's position, ask for it right away.
-        if (prefs.autoPlace && !Locator.allowed(this) && !prefs.askedLocation) {
+        if (prefs.autoPlace && !Locator.allowed(this) && !prefs.askedLocation && !cameForSection) {
             prefs.askedLocation = true
             askLocation()
         }
@@ -96,6 +118,13 @@ class MainActivity : Activity() {
             shownItems = Shopping.items(this)
             refreshPreviews(Kind.SHOPPING)
         }
+        if (Music.allowed(this) != shownLinked) {
+            // Back from the phone's settings with the access switched on (or off).
+            if (!shownLinked) toast("Přehrávač je propojený ✓")
+            goTo = MUSIC
+            updateWidgets()
+            rebuild()
+        } else refreshPreviews(Kind.MUSIC)
     }
 
     private fun askLocation() = requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION), REQ_LOCATION)
@@ -125,6 +154,7 @@ class MainActivity : Activity() {
 
     private fun rebuild() {
         shownItems = Shopping.items(this)
+        shownLinked = Music.allowed(this)
         val scroll = content.parent as ScrollView
         scrollY = scroll.scrollY
         content.removeAllViews()
@@ -155,6 +185,8 @@ class MainActivity : Activity() {
 
         section("Nákupní seznam", "Klepnutí na položku ji odškrtne přímo na ploše. Plus přidá další, mikrofon diktuje, košík otevře celý seznam k úpravám. Množství se píše rovnou za název (jogurt 4 ks), víc položek oddělíš čárkou. Seznam zůstává jen v tvém telefonu (a v jeho záloze, pokud ji máš zapnutou).")
         content.addView(button("Otevřít nákupní seznam") { Actions.run(this, "builtin:shopping") })
+
+        musicSection()
 
         val live = Wallpaper.livePackage(this)
         val fromLive = Wallpaper.fromLive(this)
@@ -278,7 +310,7 @@ class MainActivity : Activity() {
         section("Přidat na plochu",
             "Po přidání na widget jednou klepni – tím zjistí, kde na ploše leží: sklo se zarovná s tapetou a každá dlaždice pak reaguje na dotek zvlášť. Po přesunutí widgetu stačí klepnout na kteroukoli dlaždici, u nákupního seznamu na košík, mikrofon nebo plus.")
         val mgr = AppWidgetManager.getInstance(this)
-        listOf(Kind.CLOCK to "Hodiny, datum, počasí", Kind.INFO to "Síť, baterie, profil", Kind.DOCK to "Dock a hledání", Kind.SHOPPING to "Nákupní seznam").forEach { (kind, label) ->
+        listOf(Kind.CLOCK to "Hodiny, datum, počasí", Kind.INFO to "Síť, baterie, profil", Kind.DOCK to "Dock a hledání", Kind.SHOPPING to "Nákupní seznam", Kind.MUSIC to "Přehrávač hudby").forEach { (kind, label) ->
             content.addView(button("＋ $label") {
                 if (mgr.isRequestPinAppWidgetSupported) {
                     mgr.requestPinAppWidget(ComponentName(this, Widgets.PROVIDERS.getValue(kind)), null, null)
@@ -292,7 +324,7 @@ class MainActivity : Activity() {
         })
 
         section("Spolehlivost na HyperOS",
-            "Aby hodiny, počasí a baterie běžely včas a nákupní seznam šel odškrtávat i po tom, co systém aplikaci uklidí, povol jí automatické spouštění a vypni pro ni omezení baterie.")
+            "Aby hodiny, počasí a baterie běžely včas a nákupní seznam i přehrávač reagovaly i po tom, co systém aplikaci uklidí, povol jí automatické spouštění a vypni pro ni omezení baterie.")
         content.addView(button("Automatické spouštění") {
             open(Intent().setComponent(ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity")), appDetails())
         })
@@ -312,13 +344,39 @@ class MainActivity : Activity() {
         }
 
         content.addView(text("Ikony: Phosphor · Počasí: Open-Meteo", 12f, MUTED).pad(top = 28))
-        scroll.post { scroll.scrollTo(0, scrollY) }
+        val section = goTo?.let { title -> sections.firstOrNull { it.first == title }?.second }
+        goTo = null
+        scroll.post { scroll.scrollTo(0, section?.let { it.top - 8.dp } ?: scrollY) }
     }
+
+    /** The music player: what it needs, step by step until the access is on, and then what it can do. */
+    private fun musicSection() {
+        if (Music.allowed(this)) {
+            section(MUSIC, "Propojeno ✓ Widget ukazuje a ovládá to, co právě hraje – ${Actions.label(this, prefs.action("music_app"))} i jiné přehrávače. Klepnutí na desku otevře panel s posuvníkem skladby a hlasitosti.")
+            content.addView(button("Otevřít panel přehrávače") { Actions.run(this, "builtin:music") })
+            content.addView(button("Odpojit přehrávač") { openAccess() })
+            return
+        }
+        section(MUSIC, "Aby widget viděl, co hraje, potřebuje v Androidu „přístup k oznámením“ – jinou cestu k přehrávání systém aplikacím nedává. Samotná oznámení aplikace nečte: v nastavení má všechny jejich druhy vypnuté. Údaje o skladbách z telefonu neodcházejí.")
+        step("1", "Otevři přístup a zapni ho pro Glass Widgets.")
+        content.addView(button("Povolit přístup k přehrávání") { openAccess() })
+        step("2", "Nejde zapnout, nebo se ukáže „Omezené nastavení“? U aplikací nainstalovaných mimo Obchod Play je to běžné. Zavři hlášku, otevři informace o aplikaci a vpravo nahoře v nabídce ⋮ (na Xiaomi může být až dole na stránce) klepni na „Povolit omezená nastavení“.")
+        content.addView(button("Informace o aplikaci") { open(appDetails()) })
+        step("3", "Vrať se ke kroku 1 a přístup zapni. Položka v nabídce ⋮ se objeví až potom, co ho poprvé zkusíš zapnout.")
+    }
+
+    private fun step(number: String, what: String) = content.addView(text("$number.  $what", 14f, Color.WHITE).pad(top = 10, bottom = 4))
+
+    private fun openAccess() = open(
+        Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+            .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, Music.listener(this).flattenToString()),
+        Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS),
+    )
 
     /** A live copy of the widget on top of the piece of wallpaper it would cover. */
     private fun preview(kind: Kind, index: Int): View {
         val w = resources.displayMetrics.widthPixels - 32.dp
-        val h = (w * if (kind == Kind.SHOPPING) 1.07f else 0.47f).roundToInt()
+        val h = (w * if (kind.tall) 1.07f else 0.47f).roundToInt()
         val host = FrameLayout(this)
         host.background = placeholder()
         host.clipToOutline = true
@@ -335,7 +393,7 @@ class MainActivity : Activity() {
         val app = applicationContext
         painter.execute {
             val screen = Wallpaper.screen(app)
-            val cal = Cal(16.dp, (screen.y * if (kind == Kind.SHOPPING) 0.16f else 0.14f + 0.2f * index).roundToInt(), w, h, 0, 0)
+            val cal = Cal(16.dp, (screen.y * if (kind.tall) 0.16f else 0.14f + 0.2f * index).roundToInt(), w, h, 0, 0)
             val backdrop = Wallpaper.region(app, Rect(cal.x, cal.y, cal.x + w, cal.y + h))
             val rv = WidgetRenderer.build(app, kind, -1, cal.takeIf { backdrop != null }, Point(w, h), interactive = false)
             ui.post {
@@ -482,7 +540,7 @@ class MainActivity : Activity() {
                 addView(text(Actions.label(context, prefs.action(key)), 13f, MUTED))
             })
             setOnClickListener {
-                val setAction = { pickApp(name) { prefs.setAction(key, it); updateWidgets(); rebuild() } }
+                val setAction = { pickApp(name, appsOnly = key == "music_app") { prefs.setAction(key, it); updateWidgets(); rebuild() } }
                 if (!hasIcon) setAction() else AlertDialog.Builder(context).setTitle(name)
                     .setItems(arrayOf("Změnit, co se otevře", "Změnit ikonu")) { _, which ->
                         if (which == 0) setAction() else pickIcon { prefs.setIcon(key, it); updateWidgets(); rebuild() }
@@ -503,13 +561,13 @@ class MainActivity : Activity() {
         return if (mode == Region.AUTO) "Automaticky podle země ($sample)" else sample
     }
 
-    private fun pickApp(title: String, onPick: (String) -> Unit) {
+    private fun pickApp(title: String, appsOnly: Boolean = false, onPick: (String) -> Unit) {
         val pm = packageManager
         val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val apps = pm.queryIntentActivities(launcher, 0)
             .map { it.loadLabel(pm).toString() to "app:${it.activityInfo.packageName}" }
             .distinctBy { it.second }.sortedBy { it.first.lowercase() }
-        val all = Actions.BUILTINS.map { it.value to it.key } + apps
+        val all = (if (appsOnly) emptyList() else Actions.BUILTINS.map { it.value to it.key }) + apps
         AlertDialog.Builder(this).setTitle("$title – co otevřít")
             .setItems(all.map { it.first }.toTypedArray()) { _, i -> onPick(all[i].second) }.show()
     }
@@ -619,10 +677,14 @@ class MainActivity : Activity() {
         /** Set when the weather tile opens the settings: ask for the location again. */
         const val EXTRA_ASK_LOCATION = "ask_location"
 
+        /** The title of the section to open the settings on. */
+        const val EXTRA_SECTION = "section"
+        const val MUSIC = "Přehrávač hudby"
+
         /** Short names of the sections for the shortcuts at the top. */
         val JUMP_NAMES = mapOf(
             "Co se otevře po klepnutí" to "Klepnutí", "Kulatá tlačítka" to "Tlačítka", "Sklo a tapeta" to "Sklo",
-            "Nákupní seznam" to "Nákup",
+            "Nákupní seznam" to "Nákup", MUSIC to "Hudba",
             "Barva akcentu" to "Barva", "Přidat na plochu" to "Přidat widget", "Spolehlivost na HyperOS" to "HyperOS",
         )
 

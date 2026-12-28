@@ -1,6 +1,6 @@
 # Glass Widgets
 
-Čtyři widgety pro Android ve stylu „mléčné sklo + tečková matice“. Náhrada za sestavu
+Pět widgetů pro Android ve stylu „mléčné sklo + tečková matice“. Náhrada za sestavu
 z KWGT, u které na HyperOS mizely ikony.
 
 | Widget | Obsah |
@@ -9,6 +9,7 @@ z KWGT, u které na HyperOS mizely ikony.
 | Info | operátor, baterie, profil a dvě tlačítka |
 | Dock | čtyři tlačítka aplikací a hledání (výchozí prohlížeč) |
 | Nákupní seznam | košík s počtem, mikrofon, přidání a posuvný seznam k odškrtávání |
+| Přehrávač hudby | obal z teček na desce, průběh skladby, hlasitost, výstup zvuku a ovládání toho, co hraje |
 
 Hotové APK je v [`dist/GlassWidgets.apk`](dist/GlassWidgets.apk) (Android 12 a novější).
 
@@ -40,7 +41,7 @@ skla*). Navrch přijde tón, světlo zleva shora, jemné zrno a světelná hrana
 Polohu na obrazovce se widget dozví z klepnutí: Android předává příjemci kliknutí
 souřadnice dotčeného prvku. Proto se po přidání na widget **jednou klepne** („TAP TO ALIGN
 GLASS“). Po přesunutí stačí klepnout na kteroukoli dlaždici (u nákupního seznamu na košík,
-mikrofon nebo plus), po změně velikosti se zarovnání vyžádá znovu.
+mikrofon nebo plus, u přehrávače na kterékoli tlačítko), po změně velikosti se zarovnání vyžádá znovu.
 
 ## Odezva na dotek
 
@@ -69,13 +70,37 @@ do launcheru rovnou s widgetem, ne až na vyžádání, takže nezůstanou práz
 aplikaci uklidí. Samotné odškrtnutí ale aplikaci na okamžik potřebuje: na HyperOS proto musí
 mít povolené automatické spouštění.
 
+## Přehrávač hudby
+
+Sám nic nepřehrává. Ukazuje a ovládá to, co v telefonu právě hraje, ať je to Apple Music
+nebo jiný přehrávač.
+
+- **Deska** ukazuje obal alba z teček, 60 teček kolem ní průběh skladby. Klepnutí na desku
+  nebo název otevře nad plochou skleněný panel s barevným obalem a posuvníky skladby
+  a hlasitosti.
+- **Tlačítka** fungují rovnou na ploše: přehrát/pozastavit, předchozí a další skladba,
+  hlasitost po jedné z devíti teček. U podcastů se místo skladeb skáče o 15 s zpět a 30 s dál.
+- **Výstup** nabídne, kam má zvuk hrát (od Androidu 14 systémový výběr, jinak nastavení
+  Bluetooth), tlačítko vlevo nahoře otevře přehrávač.
+- **Když nic nehraje**, zůstane na desce ztlumeně poslední skladba. *Přehrát* se ji pokusí
+  spustit znovu; když se do pěti vteřin nic neozve, otevře přehrávač.
+
+Android dovolí číst přehrávání jen aplikacím s **přístupem k oznámením**, aplikace nastavením
+provede. O oznámení samotná si neříká: všechny jejich druhy má v manifestu vypnuté. Název
+a obal poslední skladby zůstávají v telefonu, mimo zálohu.
+
+Některé přehrávače, podle všeho i Apple Music, neposlouchají přímé příkazy cizích aplikací, jen
+klávesy jako ze sluchátek. Widget proto zkusí další cestu, když přehrávač na první nezareaguje,
+a tu funkční si zapamatuje.
+
 ## Co se otevře po klepnutí
 
 Každou dlaždici jde v aplikaci nasměrovat na libovolnou aplikaci nebo vestavěnou akci.
 Výchozí stav: hodiny → budíky, datum → kalendář, počasí → aplikace Počasí (a obnovení dat),
 síť a baterie → příslušné nastavení, profil → nastavení telefonu, hledání → **výchozí
 prohlížeč telefonu**, mikrofon → hlasové hledání, pravé tlačítko → Google Lens. Tlačítkům
-ve vyhledávacím řádku jde změnit i ikona.
+ve vyhledávacím řádku jde změnit i ikona. U přehrávače se volí aplikace, která se otevře,
+když nic nehraje (výchozí je Apple Music).
 
 ## Co se bere z telefonu
 
@@ -87,6 +112,7 @@ ve vyhledávacím řádku jde změnit i ikona.
   Obojí jde v aplikaci nastavit ručně.
 - **12/24 h a jazyk dne v týdnu**: podle nastavení telefonu.
 - **Operátor a baterie**: ze systému.
+- **Co hraje**: skladba, interpret, obal, čas a výstup zvuku; nic z toho telefon neopouští.
 - **Tapeta pro sklo**: viz výše.
 
 ## Nastavení
@@ -97,7 +123,8 @@ ve vyhledávacím řádku jde změnit i ikona.
    screenshot prázdné plochy.
 3. Vyplň jméno a fotku; u tlačítek zvol aplikace a ikony.
 4. *Přidat na plochu* → přidej widgety a na každý jednou klepni.
-5. Na HyperOS povol aplikaci automatické spouštění a vypni pro ni omezení baterie
+5. Chceš-li přehrávač, propoj ho v části *Přehrávač hudby*.
+6. Na HyperOS povol aplikaci automatické spouštění a vypni pro ni omezení baterie
    (tlačítka jsou v aplikaci dole), ať hodiny, počasí a baterie běží včas.
 
 ## Sestavení
@@ -112,6 +139,7 @@ jen k tomu, aby šly nové verze instalovat přes staré; nic jiného nechrání
 
 - `tools/make_font.py` generuje font GlassDot (5×7 tečková matice) do `res/font`.
 - `tools/make_icons.py` převádí ikony Phosphor na vektorové drawable.
+- `tools/make_rings.py` generuje tečky průběhu a hlasitosti přehrávače.
 
 ## Licence třetích stran
 

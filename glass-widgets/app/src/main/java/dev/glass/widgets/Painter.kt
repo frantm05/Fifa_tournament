@@ -18,13 +18,21 @@ import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
 import android.graphics.Shader
+import android.graphics.drawable.AdaptiveIconDrawable
+import android.os.Build
 import dev.glass.widgets.core.Box
 import dev.glass.widgets.core.Shape
 import java.io.File
 import java.util.Random
+import kotlin.math.PI
 import kotlin.math.ceil
+import kotlin.math.cos
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.pow
+import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /**
  * Draws a widget's tiles, discs, icons and labels.
@@ -271,7 +279,7 @@ class Painter(private val ctx: Context, private val prefs: Prefs, private val or
         val size = (em * min(1f, maxW / max(1f, inkWidth(t, em)))).coerceAtLeast(minEm)
         if (minEm == 0f || inkWidth(t, size) <= maxW) return t to size
         var cut = t
-        while (cut.isNotEmpty() && inkWidth("$cut...", size) > maxW) cut = cut.dropLast(1)
+        while (cut.isNotEmpty() && inkWidth("$cut...", size) > maxW) cut = cut.dropLast(if (cut.last().isLowSurrogate()) 2 else 1)
         return cut.trimEnd() + "..." to size
     }
 
@@ -288,8 +296,11 @@ class Painter(private val ctx: Context, private val prefs: Prefs, private val or
 
     fun picture(b: Bitmap, x: Float, y: Float) = c.drawBitmap(b, x, y, null)
 
-    fun drawable(id: Int, box: Box) {
-        val d = ctx.getDrawable(id) ?: return
+    /** [level] picks the picture of a level list, [alpha] is 0..255. */
+    fun drawable(id: Int, box: Box, level: Int = 0, alpha: Int = 255) {
+        val d = ctx.getDrawable(id)?.mutate() ?: return
+        d.level = level
+        d.alpha = alpha
         d.setBounds(box.x.toInt(), box.y.toInt(), box.right.toInt(), box.bottom.toInt())
         d.draw(c)
     }
@@ -302,11 +313,89 @@ class Painter(private val ctx: Context, private val prefs: Prefs, private val or
         c.restore()
     }
 
-    /** A flat pill in one colour. */
-    fun flatPill(box: Box, color: Int) {
+    /** A flat shape in one colour. */
+    fun flat(box: Box, shape: Shape, color: Int) {
         fill.reset(); fill.isAntiAlias = true
         fill.color = color
+        c.drawPath(path(box, shape, 0f), fill)
+    }
+
+    fun flatPill(box: Box, color: Int) = flat(box, Shape.PILL, color)
+
+    /** The widest button: a pill in the accent colour. */
+    fun accentPill(box: Box) {
+        fill.reset(); fill.isAntiAlias = true
+        fill.shader = vertical(box, intArrayOf(shade(accent, 1.07f), shade(accent, 0.95f)))
         c.drawPath(path(box, Shape.PILL, 0f), fill)
+        fill.shader = null
+    }
+
+    /** One line centred on [cx]. Too long for [maxW], it first shrinks to [minEm] and is then cut. */
+    fun centred(s: String, cx: Float, cy: Float, em: Float, minEm: Float, maxW: Float, color: Int = Color.WHITE) {
+        val (t, size) = fit(s.uppercase(), em, maxW, minEm)
+        line(t, cx - inkWidth(t, size) / 2, cy, size, color = color)
+    }
+
+    /** A thick line with round ends along a circle around ([cx], [cy]), [spread] degrees up and down from its right side. */
+    fun slot(cx: Float, cy: Float, r: Float, spread: Float, width: Float, color: Int) {
+        fill.reset(); fill.isAntiAlias = true
+        fill.style = Paint.Style.STROKE; fill.strokeCap = Paint.Cap.ROUND; fill.strokeWidth = width
+        fill.color = color
+        c.drawArc(cx - r, cy - r, cx + r, cy + r, -spread, 2 * spread, false, fill)
+        fill.style = Paint.Style.FILL
+    }
+
+    fun dot(cx: Float, cy: Float, d: Float, color: Int) {
+        fill.reset(); fill.isAntiAlias = true
+        fill.color = color
+        c.drawCircle(cx, cy, d / 2, fill)
+    }
+
+    /** An album cover as dots on the grooves of a record: the brighter the picture, the bigger the dot. */
+    fun grooves(cover: Bitmap, box: Box, color: Int) {
+        val rings = 22
+        val m = rings * 2 + 1
+        val side = min(cover.width, cover.height)
+        val square = Bitmap.createBitmap(cover, (cover.width - side) / 2, (cover.height - side) / 2, side, side)
+        val small = Bitmap.createScaledBitmap(Bitmap.createScaledBitmap(square, m * 4, m * 4, true), m, m, true)
+        val light = FloatArray(m * m) { i ->
+            small.getPixel(i % m, i / m).let { (0.3f * Color.red(it) + 0.59f * Color.green(it) + 0.11f * Color.blue(it)) / 255f }
+        }
+        val dark = light.min()
+        // A cover in one colour has nothing to show: it becomes a plain record of middling dots.
+        val range = light.max() - dark
+        fun lum(x: Int, y: Int) = light[y.coerceIn(0, m - 1) * m + x.coerceIn(0, m - 1)]
+        fun at(x: Float, y: Float): Float {
+            val x0 = floor(x).toInt(); val y0 = floor(y).toInt(); val fx = x - x0; val fy = y - y0
+            return (lum(x0, y0) * (1 - fx) + lum(x0 + 1, y0) * fx) * (1 - fy) + (lum(x0, y0 + 1) * (1 - fx) + lum(x0 + 1, y0 + 1) * fx) * fy
+        }
+        val step = box.w / 2 / (rings + 0.5f)
+        fill.reset(); fill.isAntiAlias = true
+        fill.color = color
+        for (i in 0..rings) {
+            val n = max(1, (2 * PI * i).roundToInt())
+            for (j in 0 until n) {
+                val a = -PI / 2 + 2 * PI * j / n
+                val dx = (i * step * cos(a)).toFloat(); val dy = (i * step * sin(a)).toFloat()
+                val v = if (range < 0.02f) 0.4f else ((at((0.5f + dx / box.w) * m - 0.5f, (0.5f + dy / box.h) * m - 0.5f) - dark) / range).coerceIn(0f, 1f)
+                c.drawCircle(box.cx + dx, box.cy + dy, step / 2 * 0.93f * max(0.2f, v.pow(0.85f)), fill)
+            }
+        }
+    }
+
+    /** The icon of an app that has none here: its one-colour version if it brings one, else as it is, cut to the disc. */
+    fun appIcon(pkg: String, disc: Box, size: Float, color: Int): Boolean {
+        val d = runCatching { ctx.packageManager.getApplicationIcon(pkg) }.getOrNull() ?: return false
+        val mono = if (Build.VERSION.SDK_INT >= 33) (d as? AdaptiveIconDrawable)?.monochrome else null
+        val side = if (mono != null) size * 1.9f else disc.w   // the drawing takes up only the middle of an adaptive layer
+        val b = Box.centered(disc.cx, disc.cy, side)
+        val picture = mono?.mutate()?.apply { setTint(color) } ?: d
+        c.save()
+        c.clipPath(path(disc, Shape.CIRCLE, 0f))
+        picture.setBounds(b.x.toInt(), b.y.toInt(), b.right.toInt(), b.bottom.toInt())
+        picture.draw(c)
+        c.restore()
+        return true
     }
 
     /** One centred line, used for the "tap to align" hint. */

@@ -23,6 +23,7 @@ class RefreshJob : JobService() {
                 // offline: keep showing the last known weather
             }
             Widgets.updateAll(this)
+            MusicListener.reconnect(this)
             Ticker.schedule(this)   // watchdog: restart the minute chain if it was ever lost
             jobFinished(params, false)
         }

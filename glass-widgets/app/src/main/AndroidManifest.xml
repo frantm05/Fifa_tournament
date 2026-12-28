@@ -12,6 +12,10 @@
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
 
+    <!-- Android 17 lets a widget change the volume only through a short foreground service (see VolumeService). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+
     <!--
       Lets the app picker list every launchable app, and lets the app see which live wallpaper
       is set, so the glass can be made from that wallpaper's own picture (see Wallpaper).
@@ -69,6 +73,16 @@
             android:theme="@style/PanelTheme"
             android:windowSoftInputMode="adjustResize|stateHidden" />
 
+        <!-- The floating glass panel of the music player. -->
+        <activity
+            android:name=".MusicActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:label="@string/music_panel"
+            android:launchMode="singleTask"
+            android:taskAffinity="dev.glass.widgets.music"
+            android:theme="@style/PanelTheme" />
+
         <receiver android:name=".ClockWidget" android:exported="true" android:label="@string/widget_clock">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_clock" />
@@ -87,6 +101,30 @@
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_shopping" />
         </receiver>
         <receiver android:name=".ShopReceiver" android:exported="false" />
+
+        <receiver android:name=".MusicWidget" android:exported="true" android:label="@string/widget_music">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_music" />
+        </receiver>
+        <receiver android:name=".MusicReceiver" android:exported="false" />
+        <service
+            android:name=".VolumeService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Changes the media volume when the user taps the volume buttons of the home screen widget." />
+        </service>
+        <!-- Opens the way to what is playing. The two lists of types keep all notifications away from it. -->
+        <service
+            android:name=".MusicListener"
+            android:exported="false"
+            android:label="@string/music_listener"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>
+            <meta-data android:name="android.service.notification.default_filter_types" android:value="" />
+            <meta-data android:name="android.service.notification.disabled_filter_types" android:value="conversations|alerting|ongoing|silent" />
+        </service>
 
         <receiver android:name=".TickReceiver" android:exported="false" />
         <receiver android:name=".SystemEventReceiver" android:exported="true">

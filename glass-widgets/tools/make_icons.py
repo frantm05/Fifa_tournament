@@ -39,6 +39,10 @@ ICONS = {
     # shopping list
     "basket_fill": "basket-fill", "plus_line": "plus-bold", "check_fill": "check-fat-fill",
     "close_line": "x-bold", "drag_line": "dots-six-vertical-bold",
+    # music player
+    "play_fill": "play-fill", "pause_fill": "pause-fill", "speaker_high_fill": "speaker-high-fill",
+    "speaker_low_fill": "speaker-low-fill", "speaker_hifi_fill": "speaker-hifi-fill",
+    "phone_speaker_fill": "device-mobile-speaker-fill", "podcast_fill": "microphone-stage-fill", "radio_fill": "broadcast-fill",
     # weather
     "sun_fill": "sun-fill", "moon_clear_fill": "moon-fill", "sun_cloudy_fill": "cloud-sun-fill",
     "moon_cloudy_fill": "cloud-moon-fill", "cloudy_fill": "cloud-fill", "cloudy_2_fill": "cloud-fill",
@@ -54,6 +58,16 @@ CUSTOM = {
                      "a8,8,0,0,0-6.9-7.9A150,150,0,0,0,161,27c-32.5,0-53,20.5-53,54v25H82a8,8,0,0,0-8,8v24a8,8,0,0,0,8,8h26v84"
                      "a8,8,0,0,0,8,8h22A8,8,0,0,0,146,230Z",
 }
+
+# Next and previous: Phosphor's own bar is square, which looks foreign beside its round play and
+# pause. Here it is Phosphor's play triangle with a bar as round as the ones of the pause icon.
+SKIP_BAR = "M213.6,35.8a16,16,0,0,1,16,16V204.2a16,16,0,0,1-32,0V51.8A16,16,0,0,1,213.6,35.8Z"
+SKIP = """    <group%s>
+        <group android:scaleX="0.9" android:scaleY="0.9" android:translateX="-31.2" android:translateY="12.8">
+            <path android:fillColor="#FFFFFFFF" android:pathData="%s" />
+        </group>
+        <path android:fillColor="#FFFFFFFF" android:pathData="%s" />
+    </group>"""
 
 TEMPLATE = """<vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
@@ -76,7 +90,10 @@ def main(src, dst):
     for name, d in CUSTOM.items():
         body = '    <path android:fillColor="#FFFFFFFF" android:pathData="%s" />' % d
         (dst / ("ic_" + name + ".xml")).write_text(TEMPLATE % body)
-    print("wrote", len(ICONS), "Phosphor icons and", len(CUSTOM), "of our own")
+    play = re.search(r'<path[^>]*\sd="([^"]+)"', (src / "fill/play-fill.svg").read_text()).group(1)
+    for name, mirrored in (("skip_next_fill", ""), ("skip_prev_fill", ' android:pivotX="128" android:scaleX="-1"')):
+        (dst / ("ic_" + name + ".xml")).write_text(TEMPLATE % (SKIP % (mirrored, play, SKIP_BAR)))
+    print("wrote", len(ICONS), "Phosphor icons and", len(CUSTOM), "of our own, and the two skip icons")
 
 if __name__ == "__main__":
     main(sys.argv[1], sys.argv[2])

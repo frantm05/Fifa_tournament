@@ -31,6 +31,7 @@ object Actions {
         "builtin:shopping" to "Nákupní seznam",
         "builtin:shopping_add" to "Nákupní seznam – přidat položku",
         "builtin:shopping_mic" to "Nákupní seznam – nadiktovat",
+        "builtin:music" to "Přehrávač hudby",
         "builtin:settings" to "Nastavení Glass Widgets",
     )
 
@@ -89,6 +90,9 @@ object Actions {
         return pkg?.takeIf { it != "android" && !it.contains("resolver", ignoreCase = true) }
     }
 
+    private fun musicSetup(ctx: Context) = Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_SECTION, MainActivity.MUSIC)
+        .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+
     private fun candidates(ctx: Context, action: String): List<Intent> {
         val pm = ctx.packageManager
         fun app(pkg: String) = pm.getLaunchIntentForPackage(pkg)
@@ -129,6 +133,10 @@ object Actions {
             // With a place known the tile opens a weather app; without one, the question it waits for.
             "builtin:weather" -> if (Prefs(ctx).hasPlace) WEATHER_APPS.mapNotNull(::app) else listOf(settings)
             "builtin:settings" -> listOf(settings)
+            // Without access to what is playing there is nothing to control; the settings lead the user to it.
+            "builtin:music" -> listOf(if (Music.allowed(ctx)) Intent(ctx, MusicActivity::class.java) else musicSetup(ctx))
+            "builtin:music_output" -> listOf(Intent(ctx, MusicActivity::class.java).putExtra(MusicActivity.EXTRA_OUTPUT, true))
+            "builtin:music_setup" -> listOf(musicSetup(ctx))
             "builtin:shopping", "builtin:shopping_add", "builtin:shopping_mic" ->
                 listOf(Intent(ctx, ShoppingActivity::class.java).putExtra(ShoppingActivity.EXTRA_MODE, action.removePrefix("builtin:")))
             else -> listOfNotNull(app(action.removePrefix("app:")))

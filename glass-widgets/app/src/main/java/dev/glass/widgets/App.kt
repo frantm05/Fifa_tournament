@@ -44,6 +44,7 @@ class App : Application() {
             override fun onReceive(ctx: Context, intent: Intent) = syncBackdrop()
         }, IntentFilter(Intent.ACTION_WALLPAPER_CHANGED))
         syncBackdrop()
+        MusicWatch.start(this)
     }
 
     private fun syncBackdrop() {

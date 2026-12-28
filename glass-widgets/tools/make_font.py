@@ -2,7 +2,8 @@
 """Generates GlassDot, a 5x7 dot-matrix TrueType font used by every widget.
 
 Glyph bitmaps for printable ASCII come from oled-font-5x7 (MIT, column-encoded,
-bit 0 = top row). Czech accented capitals and the degree sign are built here.
+bit 0 = top row). The degree sign and the accented capitals of the European languages in
+Latin script are built here: Czech for the shopping list, the rest for titles of songs.
 Usage: python3 make_font.py <out.ttf>
 """
 import math, re, sys, pathlib
@@ -32,11 +33,39 @@ def rows(*lines, top=0):
 ACUTE = rows("...#.", "..#..", top=-2)
 CARON = rows(".#.#.", "..#..", top=-2)
 RING = rows("..#..", ".#.#.", "..#..", top=-3)
+DOTS = rows(".#.#.", top=-2)
+GRAVE = rows(".#...", "..#..", top=-2)
+CIRCUMFLEX = rows("..#..", ".#.#.", top=-2)
+TILDE = rows(".##.#", "#.##.", top=-3)
+DOUBLE_ACUTE = rows("..#.#", ".#.#.", top=-2)
+DOT = rows("..#..", top=-2)
+BREVE = rows("#...#", ".###.", top=-2)
+CEDILLA = rows("..#..", ".#...", top=7)
+OGONEK = rows("...#.", "...##", top=7)
+BEFORE_L = rows("...#.", "..#..", top=0)
 ACCENTED = {
     "Á": ("A", ACUTE), "É": ("E", ACUTE), "Í": ("I", ACUTE), "Ó": ("O", ACUTE),
     "Ú": ("U", ACUTE), "Ý": ("Y", ACUTE), "Č": ("C", CARON), "Ď": ("D", CARON),
     "Ě": ("E", CARON), "Ň": ("N", CARON), "Ř": ("R", CARON), "Š": ("S", CARON),
     "Ť": ("T", CARON), "Ž": ("Z", CARON), "Ů": ("U", RING),
+    "Ä": ("A", DOTS), "Ë": ("E", DOTS), "Ï": ("I", DOTS), "Ö": ("O", DOTS), "Ü": ("U", DOTS), "Ÿ": ("Y", DOTS),
+    "À": ("A", GRAVE), "È": ("E", GRAVE), "Ì": ("I", GRAVE), "Ò": ("O", GRAVE), "Ù": ("U", GRAVE),
+    "Â": ("A", CIRCUMFLEX), "Ê": ("E", CIRCUMFLEX), "Î": ("I", CIRCUMFLEX), "Ô": ("O", CIRCUMFLEX), "Û": ("U", CIRCUMFLEX),
+    "Ã": ("A", TILDE), "Ñ": ("N", TILDE), "Õ": ("O", TILDE), "Å": ("A", RING), "Ő": ("O", DOUBLE_ACUTE), "Ű": ("U", DOUBLE_ACUTE),
+    "Ć": ("C", ACUTE), "Ń": ("N", ACUTE), "Ś": ("S", ACUTE), "Ź": ("Z", ACUTE), "Ŕ": ("R", ACUTE), "Ĺ": ("L", ACUTE),
+    "Ż": ("Z", DOT), "İ": ("I", DOT), "Ğ": ("G", BREVE), "Ă": ("A", BREVE),
+    "Ç": ("C", CEDILLA), "Ş": ("S", CEDILLA), "Ą": ("A", OGONEK), "Ę": ("E", OGONEK),
+    "Ľ": ("L", BEFORE_L),
+}
+# Letters that are not a base with something added.
+OTHER = {
+    "Ø": rows(".####", "#..##", "#.#.#", "#.#.#", "#.#.#", "##..#", "####."),
+    "Ł": rows(".#...", ".#...", ".#.#.", ".##..", "##...", ".#...", ".####"),
+    "Đ": rows("####.", ".#..#", ".#..#", "###.#", ".#..#", ".#..#", "####."),
+    "Æ": rows(".####", "#.#..", "#.#..", "#####", "#.#..", "#.#..", "#.###"),
+    "Œ": rows(".####", "#.#..", "#.#..", "#.###", "#.#..", "#.#..", ".####"),
+    "¿": rows("..#..", ".....", "..#..", ".#...", "#....", "#...#", ".###."),
+    "¡": rows("..#..", ".....", "..#..", "..#..", "..#..", "..#..", "..#.."),
 }
 
 def circle(pen, cx, cy, r):
@@ -74,7 +103,12 @@ def main(out):
         chars[cp] = chars[cp - 32]
     for ch, (base, accent) in ACCENTED.items():
         chars[ord(ch)] = ascii_glyphs[ord(base)] | accent
-        chars[ord(ch.lower())] = chars[ord(ch)]                      # widgets are all-caps
+        if len(ch.lower()) == 1:
+            chars[ord(ch.lower())] = chars[ord(ch)]                  # widgets are all-caps
+    for ch, dots in OTHER.items():
+        chars[ord(ch)] = dots
+        if ch.lower() != ch:
+            chars[ord(ch.lower())] = dots
     names, cmap, glyphs, metrics = [".notdef"], {}, {}, {}
     box = rows("#####", "#...#", "#...#", "#...#", "#...#", "#...#", "#####")
     glyphs[".notdef"] = draw(box)

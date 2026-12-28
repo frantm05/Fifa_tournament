@@ -82,4 +82,41 @@ class LayoutTest {
         val tall = centerCrop(1000, 4000, 1000, 2000)
         assertEquals(1000f, tall.y, 0.01f); assertEquals(2000f, tall.h, 0.01f)
     }
+
+    @Test fun playerPiecesStayInsideAndApart() = (sizes + listOf(1074f to 1156f, 1000f to 1000f, 700f to 900f, 1400f to 1156f)).forEach { (w, h) ->
+        val l = RecordLayout(w, h, dp)
+        val all = listOf(l.dial, l.app, l.output, l.louder, l.quieter, l.volume, l.title, l.prev, l.play, l.next)
+        all.forEach { assertInside(Box(0f, 0f, w, h), it, "piece of $w x $h") }
+        // Round pieces may share corners of their squares, but not touch.
+        for (disc in listOf(l.app, l.output, l.louder, l.quieter)) {
+            val apart = kotlin.math.hypot(disc.cx - l.dial.cx, disc.cy - l.dial.cy) - disc.w / 2 - l.dial.w / 2
+            assertTrue("$apart", apart > 20 * l.u)
+            assertTrue(!overlap(disc, l.volume))
+        }
+        assertTrue(!overlap(l.play, l.prev) && !overlap(l.play, l.next) && !overlap(l.title, l.play) && !overlap(l.title, l.dial))
+        assertInside(l.dial, l.cover, "cover")
+    }
+
+    @Test fun everyTapMovesTheVolumeByOneBead() {
+        for (max in listOf(15, 25, 30, 100, 150)) {
+            var level = 0
+            for (bead in 1..RecordLayout.BEADS) {
+                level = Loudness.step(level, max, up = true)
+                assertEquals("up to $bead of $max", bead, Loudness.beads(level, max))
+            }
+            for (bead in RecordLayout.BEADS - 1 downTo 0) {
+                level = Loudness.step(level, max, up = false)
+                assertEquals("down to $bead of $max", bead, Loudness.beads(level, max))
+            }
+        }
+        assertEquals("a quiet sound is not silence", 1, Loudness.beads(1, 150))
+        assertEquals("the top is the top", 15, Loudness.step(14, 15, up = true))
+        assertEquals(0, Loudness.step(0, 15, up = false))
+    }
+
+    @Test fun titlesUseWhatTheFontHas() {
+        assertEquals("Don't Stop (Live) - \"Best\"...", Titles.plain("Don’t  Stop\u00A0(Live) – “Best”…"))
+        assertEquals("", Titles.plain(null))
+        assertEquals("other scripts stay as they are", "Гагарин 東京", Titles.plain("Гагарин 東京"))
+    }
 }

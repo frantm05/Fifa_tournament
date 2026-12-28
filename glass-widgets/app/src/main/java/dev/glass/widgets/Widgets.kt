@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.graphics.Point
 import android.os.Bundle
+import android.widget.RemoteViews
 import java.util.concurrent.Executors
 import kotlin.math.roundToInt
 
@@ -35,6 +36,7 @@ class ClockWidget : GlassProvider(Kind.CLOCK)
 class InfoWidget : GlassProvider(Kind.INFO)
 class DockWidget : GlassProvider(Kind.DOCK)
 class ShoppingWidget : GlassProvider(Kind.SHOPPING)
+class MusicWidget : GlassProvider(Kind.MUSIC)
 
 object Widgets {
     val PROVIDERS = mapOf(
@@ -42,6 +44,7 @@ object Widgets {
         Kind.INFO to InfoWidget::class.java,
         Kind.DOCK to DockWidget::class.java,
         Kind.SHOPPING to ShoppingWidget::class.java,
+        Kind.MUSIC to MusicWidget::class.java,
     )
 
     private val painter = Executors.newSingleThreadExecutor()
@@ -63,7 +66,7 @@ object Widgets {
         val dp = ctx.resources.displayMetrics.density
         val estimate = Point(
             ((if (opt.x > 0) opt.x else 320) * dp).roundToInt(),
-            ((if (opt.y > 0) opt.y else if (kind == Kind.SHOPPING) 400 else 150) * dp).roundToInt(),
+            ((if (opt.y > 0) opt.y else if (kind.tall) 400 else 150) * dp).roundToInt(),
         )
         mgr.updateAppWidget(id, WidgetRenderer.build(ctx, kind, id, Prefs(ctx).cal(id), estimate))
     }
@@ -74,6 +77,19 @@ object Widgets {
             if (only != null && only != kind) continue
             mgr.getAppWidgetIds(ComponentName(ctx, cls)).forEach { update(ctx, mgr, it, kind) }
             if (kind == Kind.CLOCK) Ticker.painted()
+        }
+    }
+
+    /**
+     * Lights another number of dots in the music widgets. Only numbers are sent: the launcher
+     * keeps every picture sent this way until the whole widget is sent again.
+     */
+    fun lightMusic(ctx: Context, dots: Int, beads: Int) = synchronized(Kind.MUSIC) {
+        val mgr = AppWidgetManager.getInstance(ctx)
+        val rv = RemoteViews(ctx.packageName, R.layout.widget_music).also { MusicView.setLights(it, dots, beads) }
+        for (id in mgr.getAppWidgetIds(ComponentName(ctx, MusicWidget::class.java))) {
+            // One that has not been placed yet is a single picture without these views.
+            if (Prefs(ctx).cal(id) != null) mgr.partiallyUpdateAppWidget(id, rv)
         }
     }
 
